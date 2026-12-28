@@ -1,0 +1,18 @@
+server:
+  port: 8765
+model:
+  name: deepseek-v4-flash
+  url: https://api.deepseek.com/chat/completions
+  timeout: 12
+voice:
+  language: zh-CN
+  rate: 1.0
+robot:
+  speed: 1.0
+  teaching: false
+inksteps:
+  preload: true           # 启动时预加载
+  idle_seconds: 600       # 空闲多久释放模型，0 表示保持常驻
+  auto_restart: true     # 意外退出后自动重启推理进程
+  threads: 6
+  timeout: 150

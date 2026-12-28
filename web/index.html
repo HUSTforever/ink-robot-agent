@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>小墨 · 一笔一画</title>
+<link rel="stylesheet" href="/style.css">
+<header><b><i>✎</i> 一笔一画</b><small>INKSTEPS　/　绘画工作室</small><span id="network">连接中</span></header>
+<main>
+<section class="board">
+<div class="row"><h1 id="title">圆窗小屋</h1><button id="sample">示例画稿</button><label>＋ 上传 PNG<input hidden id="file" type="file" accept="image/png"></label></div>
+<div id="loading" role="status"></div>
+<div class="paper">
+<span id="badge">待开始</span><canvas width="1080" height="1080" aria-label="逐笔绘画预览"></canvas>
+<label class="guide"><input type="checkbox" id="ghost" checked> 显示底稿</label>
+</div>
+<div class="row progress"><strong id="part"></strong><progress value="0" max="20"></progress><span id="count"></span></div>
+<div class="row controls">
+<button id="play">▶ 开始画</button><button id="cancel">取消</button>
+<button id="slower" aria-label="减速">−</button><span id="speed">1×</span><button id="faster" aria-label="加速">＋</button>
+<button id="mode">连续画</button>
+</div>
+</section>
+<section class="talk">
+<div class="row"><i>✦</i><div><h2>小墨</h2><small id="model">绘画伙伴</small></div><button id="audio">朗读关</button></div>
+<div id="log" role="log"></div>
+<div class="chips row"><button>画到哪了</button><button>慢一点</button><button>教学模式</button></div>
+<form><input id="text" placeholder="说说你想怎么画…" maxlength="500" autocomplete="off" aria-label="输入消息"><button>↑</button></form>
+<div class="row voice"><button id="mic">开启语音</button><button id="hush">打断朗读</button><small id="status"></small></div>
+</section>
+</main>
+<footer>虚拟机器人　·　InkSteps 12　 /　 上传白底黑线的单物体简笔画，最大 10 MB</footer>
+<script type="module" src="/app.js"></script>
+</html>
