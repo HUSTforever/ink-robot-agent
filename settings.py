@@ -40,7 +40,6 @@ class Ink(Section):
     auto_restart: bool = True
     threads: int = Field(6, ge=1)
     timeout: int = Field(150, gt=0)
-    python: str = ''
 
 
 class Settings(Section):
@@ -56,7 +55,7 @@ def load(root=ROOT):
     data = yaml.safe_load((root/'config.yaml').read_text()) or {}
     env = {**dotenv_values(root/'.env', interpolate=False), **os.environ}
     for var, group, field in [('PORT','server','port'),('DEEPSEEK_MODEL','model','name'),
-                              ('CHAT_URL','model','url'),('INK_PYTHON','inksteps','python')]:
+                              ('CHAT_URL','model','url')]:
         if env.get(var):
             data.setdefault(group,{})[field] = env[var]
     data['key'] = env.get('DEEPSEEK_API_KEY') or ''

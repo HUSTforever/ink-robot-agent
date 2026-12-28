@@ -32,20 +32,33 @@ def prepare(data):
 
 
 def interpreter():
-    if config.inksteps.python:
-        return Path(config.inksteps.python).expanduser().absolute()
-    candidates = []
-    if os.getenv('CONDA_DEFAULT_ENV')=='inksteps' and os.getenv('CONDA_PREFIX'):
-        candidates.append(Path(os.environ['CONDA_PREFIX'])/'bin/python')
-    registry = Path.home()/'.conda/environments.txt'
-    if registry.is_file():
-        candidates.extend(Path(p)/'bin/python' for p in registry.read_text().splitlines()
-                          if p.endswith('/envs/inksteps'))
-    candidates.extend((Path.home()/'.local/share/inksteps').glob('cpu-*/bin/python3.12'))
-    for candidate in candidates:
-        if candidate.is_file() and os.access(candidate, os.X_OK):
-            return candidate
-    raise FileNotFoundError('请在 .env 中将 INK_PYTHON 指向装有 InkSteps 依赖的 Python')
+    """Match the runtime marker checked by the original 一键复现.sh."""
+    checksum = (ROOT.parents[1]/'交接资料/CPU环境.sha256').read_bytes()
+    digest = checksum.decode().split()[0]
+    runtime = Path.home()/'.local/share/inksteps'/f'cpu-{digest[:16]}'
+    marker = runtime/'.release'
+    py = runtime/'bin/python3.12'
+    if not marker.is_file() or marker.read_bytes()!=checksum or not os.access(py,os.X_OK):
+        raise RuntimeError('CPU 环境缺失或版本不匹配，请按 ink-steps README 运行一键复现.sh')
+    return py
+
+
+def sandbox():
+    """Keep the V12 stdin protocol and isolate the model from the Agent."""
+    py = interpreter()
+    lib = py.parents[1]/'lib'
+    return [
+        '/usr/bin/bwrap', '--unshare-net', '--unshare-pid', '--die-with-parent',
+        '--clearenv', '--ro-bind', '/usr', '/usr', '--symlink', 'usr/lib', '/lib',
+        '--symlink', 'usr/lib64', '/lib64', '--symlink', 'usr/bin', '/bin',
+        '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp',
+        '--ro-bind', lib, lib, '--ro-bind', py, py,
+        '--ro-bind', ROOT/'src', '/app/src', '--ro-bind', ROOT/'weights', '/app/weights',
+        '--chdir', '/app', '--setenv', 'OPENBLAS_NUM_THREADS', '1',
+        '--setenv', 'OMP_NUM_THREADS', str(config.inksteps.threads),
+        '--setenv', 'HOME', '/tmp', '--setenv', 'LC_ALL', 'C.UTF-8',
+        '--setenv', 'MODEL', 'base', py, '-X', 'faulthandler', '-B', '-s', 'src/infer.py',
+    ]
 
 
 class Engine:
@@ -56,11 +69,8 @@ class Engine:
     async def start(self):
         if self.proc and self.proc.returncode is None:
             return
-        py = interpreter()
         self.proc = await asyncio.create_subprocess_exec(
-            str(py), '-B', 'src/infer.py', cwd=ROOT,
-            env={'PATH':os.defpath, 'HOME':'/tmp', 'MODEL':'base',
-                 'OMP_NUM_THREADS':str(config.inksteps.threads),'OPENBLAS_NUM_THREADS':'1'},
+            *sandbox(), cwd=ROOT, env={'PATH':os.defpath},
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, limit=32<<20)
 
     async def run(self, data):

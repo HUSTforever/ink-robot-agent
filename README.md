@@ -4,7 +4,18 @@
 
 ## 运行
 
-在本目录执行 `./run.sh`，打开 http://127.0.0.1:8765 。第一次会用 Python 3.11+ 创建虚拟环境并安装 requirements.txt。端口可用 PORT 设置。推理解释器依次查找 INK_PYTHON、名为 inksteps 的 Conda 环境、随盘 CPU 环境。权重和数据未安装时请先按上游 README 安装。
+先按同级 [InkSteps 原版 README](../ink-steps/README.md) 部署发布版。下列命令从 robot-agent 目录执行，要求同级已有源码仓库和交接数据，且系统支持 Bubblewrap。
+
+```bash
+(
+  set -e
+  cd ../ink-steps
+  git switch --detach release/01-12-cpu1
+  bash 一键复现.sh "$(realpath ../一笔一画交接/硬盘数据)"
+)
+```
+
+看到“示例验收通过”后运行 `./run.sh`，打开 http://127.0.0.1:8765 。Agent 读取发布版 CPU 环境摘要并比对安装标记。首次启动用随盘 Python 3.12 创建单独的 .venv，安装 requirements.txt 需要访问包源。推理使用随盘环境中的模型依赖。无需激活 Conda 或配置 INK_PYTHON。旧版 .venv 如指向其他解释器，请先停止服务，移走旧虚拟环境后再启动。更换端口可设置 PORT。
 
 1. 打开后显示交接参考轨迹的浅色底稿。选“教学模式”，输入“开始画”，屋顶完成时停在 2/20。说“继续”或点击继续，墙面完成时停在 5/20。
 2. 试试“画到哪了”“慢一点”“暂停”“继续”“取消”。切回连续画后，若已暂停，需要点继续。取消保留已画画面，再开始会从头画。
@@ -34,7 +45,7 @@
 
 - POST /api/plan，Content-Type 为 image/png，body 为 PNG 原始字节，返回 plan_id 和 trace。单一模型进程串行处理，内存保留最近 12 个计划。
 - WebSocket /ws，每个连接拥有独立虚拟画布，刷新重置。传入 {"type":"load","id":"计划 ID"}、{"type":"cmd","action":"start"} 或 {"type":"chat","text":"暂停"}。接收 plan、tick、answer、stroke_completed、group_completed、drawing_completed。index 为完成笔数，elapsed 为当前笔的已用毫秒。客户端以 task_id 和 stroke_id 关联反馈。
-- 仅在本地运行。推理复用原 src/infer.py 子进程，未采用上游评测专用的 bubblewrap 隔离。演示状态仅保存在内存中。
+- 仅在本地运行。推理通过 Bubblewrap 断网运行原 src/infer.py，按目录只读挂载第 12 版 src 和 weights，使用原有标准输入输出协议。状态中的模型 PID 指向沙箱进程。演示状态仅保存在内存中。
 
 ```bash
 .venv/bin/python -m unittest discover -s tests -v
