@@ -54,10 +54,11 @@ def sandbox():
         '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp',
         '--ro-bind', lib, lib, '--ro-bind', py, py,
         '--ro-bind', ROOT/'src', '/app/src', '--ro-bind', ROOT/'weights', '/app/weights',
+        '--ro-bind', Path(__file__).with_name('worker.py'), '/app/worker.py',
         '--chdir', '/app', '--setenv', 'OPENBLAS_NUM_THREADS', '1',
         '--setenv', 'OMP_NUM_THREADS', str(config.inksteps.threads),
         '--setenv', 'HOME', '/tmp', '--setenv', 'LC_ALL', 'C.UTF-8',
-        '--setenv', 'MODEL', 'base', py, '-X', 'faulthandler', '-B', '-s', 'src/infer.py',
+        '--setenv', 'MODEL', 'base', py, '-X', 'faulthandler', '-B', '-s', 'worker.py',
     ]
 
 

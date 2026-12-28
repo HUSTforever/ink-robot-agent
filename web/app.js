@@ -109,7 +109,7 @@ $('file').onchange=async e=>{
   update()
   $('loading').textContent='正在规划笔画，可以继续聊天…'
   try{
-    const res=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'image/png'},body:file})
+    const res=await fetch('/api/plan?include_trace=false',{method:'POST',headers:{'Content-Type':'image/png'},body:file})
     const result=await res.json()
     if(!res.ok)throw Error(result.detail)
     send({type:'load',id:result.plan_id})

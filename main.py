@@ -2,7 +2,7 @@ import asyncio
 import logging
 import time
 from pathlib import Path
-from uuid import uuid4
+from capabilities.drawing.plans import Plans
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect, HTTPException
 from fastapi.staticfiles import StaticFiles
@@ -12,7 +12,8 @@ from capabilities.drawing.inksteps import request_worker, prepare
 from core.agent import Agent
 from providers.dialog import TOOLS
 
-plans = {}
+cache = Plans(request_worker)
+plans = cache.traces
 app = FastAPI()
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=['localhost','127.0.0.1'])
 
@@ -25,7 +26,8 @@ async def health():
 
 
 @app.post('/api/plan')
-async def plan(request: Request):
+async def plan(request: Request, include_trace: bool = True):
+    started = time.perf_counter()
     if request.headers.get('content-type') != 'image/png':
         raise HTTPException(415,'需要 image/png')
     data = bytearray()
@@ -35,7 +37,7 @@ async def plan(request: Request):
         data.extend(chunk)
     try:
         png = await asyncio.to_thread(prepare,data)
-        strokes = (await request_worker(png))['trace']
+        key, status = await cache.get(png)
     except (FileNotFoundError, ConnectionRefusedError) as e:
         raise HTTPException(503,'InkSteps 未运行，请执行 ./run.sh ink') from e
     except ValueError as e:
@@ -43,11 +45,10 @@ async def plan(request: Request):
     except Exception as e:
         logging.exception('Inference failed')
         raise HTTPException(503,'推理失败，请重试。') from e
-    key = uuid4().hex
-    if len(plans)>=12:
-        plans.pop(next(iter(plans)))
-    plans[key]=strokes
-    return dict(plan_id=key,trace=strokes)
+    result = dict(plan_id=key, cache=status, elapsed_ms=round((time.perf_counter()-started)*1000, 2))
+    if include_trace:
+        result['trace'] = plans[key]
+    return result
 
 
 @app.websocket('/ws')

@@ -28,6 +28,13 @@ async def main():
             assert '0/20' in (await until('answer'))['text']
             data=(await job).raise_for_status().json()
             assert len(data['trace'])==20
+            print('首个请求',data['cache'],data['elapsed_ms'],'ms')
+            times=[]
+            for _ in range(10):
+                hit=(await client.post(url+'?include_trace=false',content=png,headers=headers)).raise_for_status().json()
+                assert hit['cache']=='hit' and hit['plan_id']==data['plan_id'] and 'trace' not in hit
+                times.append(hit['elapsed_ms'])
+            print('缓存命中服务端耗时 ms',times)
         await send(type='load',id=data['plan_id'])
         await until('plan',name='我的画稿')
         for text in ('快一点','快一点','开始画'):

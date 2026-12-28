@@ -45,7 +45,7 @@
 
 - POST /api/plan，Content-Type 为 image/png，body 为 PNG 原始字节，返回 plan_id 和 trace。单一模型进程串行处理，内存保留最近 12 个计划。
 - WebSocket /ws，每个连接拥有独立虚拟画布，刷新重置。传入 {"type":"load","id":"计划 ID"}、{"type":"cmd","action":"start"} 或 {"type":"chat","text":"暂停"}。接收 plan、tick、answer、stroke_completed、group_completed、drawing_completed。index 为完成笔数，elapsed 为当前笔的已用毫秒。客户端以 task_id 和 stroke_id 关联反馈。
-- 仅在本地运行。推理通过 Bubblewrap 断网运行原 src/infer.py，按目录只读挂载第 12 版 src 和 weights，使用原有标准输入输出协议。状态中的模型 PID 指向沙箱进程。演示状态仅保存在内存中。
+- 仅在本地运行。推理通过 Bubblewrap 断网调用原 src/infer.py 中的 Robot，按目录只读挂载第 12 版 src 和 weights，使用原有标准输入输出协议。状态中的模型 PID 指向沙箱进程。演示状态仅保存在内存中。
 
 ```bash
 .venv/bin/python -m unittest discover -s tests -v
@@ -55,3 +55,7 @@ node --test tests/voice.test.mjs
 ```
 
 模型调用测试使用本地 HTTP 测试端点和 DeepSeek 决策样本。语音测试模拟浏览器 API。实际中文收音、回声和在线模型响应需要在目标设备上单独确认。
+
+## 流程与性能
+
+打开 [本地流程图](docs/dify/index.html) 查看系统全流程和 Dify 草稿。详见 [Dify 输入示例](docs/dify/README.md) 和 [CPU 推理对比](docs/dify/performance.md)。Agent 在原版 Robot 初始化后应用线程设置，使用独立的沙箱入口调用 Robot.run。重复上传相同画稿将复用最近 12 幅的轨迹。POST /api/plan 默认保留 trace，可用 ?include_trace=false 只返回计划 ID、缓存状态和服务端耗时。

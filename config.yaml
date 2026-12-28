@@ -14,5 +14,5 @@ inksteps:
   preload: true           # 启动时预加载
   idle_seconds: 600       # 空闲多久释放模型，0 表示保持常驻
   auto_restart: true     # 意外退出后自动重启推理进程
-  threads: 6
+  threads: 8            # 本机 8 核实测，设为 2 可对照原始推理
   timeout: 150

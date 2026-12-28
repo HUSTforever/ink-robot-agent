@@ -38,7 +38,7 @@ class Ink(Section):
     preload: bool = True
     idle_seconds: int = Field(600, ge=0)
     auto_restart: bool = True
-    threads: int = Field(6, ge=1)
+    threads: int = Field(8, ge=1, le=64)
     timeout: int = Field(150, gt=0)
 
 
