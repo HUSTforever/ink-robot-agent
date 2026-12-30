@@ -1,7 +1,12 @@
 import {createVoice} from './voice.js'
 const $ = id => document.getElementById(id)
 const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d')
-const socket=new WebSocket('ws://'+location.host+'/ws')
+const room=new URLSearchParams(location.search).get('dify')
+if(room){
+  document.body.classList.add('viewer')
+  document.querySelector('footer').textContent='Dify 实时画板　·　在原对话中发送开始、暂停、继续、全部画完或取消'
+}
+const socket=new WebSocket('ws://'+location.host+'/ws'+(room?'/dify/'+encodeURIComponent(room):''))
 const send = msg => {if(socket.readyState===1) socket.send(JSON.stringify(msg))}
 let plan, state, listening=false, aloud=false, busy=false
 const voice=createVoice({
@@ -13,9 +18,16 @@ const voice=createVoice({
   onInterrupt:()=>send({type:'interrupt'})
 })
 const labels={ready:'待开始',drawing:'绘制中',paused:'已暂停',completed:'已完成',cancelled:'已取消'}
-function bubble(text,me=false){
+function bubble(text,me=false,snapshot=null){
   const p=document.createElement('p')
   p.textContent=text
+  if(snapshot){
+    const image=document.createElement('img')
+    image.alt='查询时的实际画板'
+    image.src=snapshot
+    image.style.cssText='display:block;width:100%;max-width:240px;margin-top:8px'
+    p.append(image)
+  }
   if(me)p.className='me'
   const log=$('log')
   log.append(p)
@@ -28,7 +40,9 @@ function chat(text){
   bubble(text,true)
   send({type:'chat',text:text.trim()})
 }
+let frameId=0
 function paint(){
+  const id=++frameId
   if(!plan)return
   ctx.setTransform(3,0,0,3,0,0)
   ctx.clearRect(0,0,360,360)
@@ -53,19 +67,47 @@ function paint(){
     ctx.stroke()
   }
   if($('ghost').checked)for(const s of plan.strokes)line(s,Infinity,'#c5d1cb',1.8)
+  if(state.frame){
+    const frame=new Image()
+    frame.onload=()=>{
+      if(id!==frameId)return
+      ctx.save()
+      ctx.globalCompositeOperation='multiply'
+      ctx.drawImage(frame,0,0,360,360)
+      ctx.restore()
+    }
+    frame.src=state.frame
+    return
+  }
   for(let i=0;i<state.index;i++)line(plan.strokes[i],Infinity,'#183a39',2.35)
   if(state.elapsed>0 && state.index<state.total)line(plan.strokes[state.index],state.elapsed,'#16786b',2.35)
 }
 function update(){
+  trialStatus()
   const {state:s,index,total,speed,part,teaching}=state
   const active=['drawing','paused'].includes(s)
-  $('play').textContent=({drawing:'Ⅱ 暂停',paused:'▶ 继续',completed:'↻ 再画一次'})[s]||'▶ 开始画'
-  $('cancel').disabled=!active
-  $('file').disabled=$('sample').disabled=active||busy
-  $('play').disabled=busy
-  $('mode').textContent=teaching?'教学模式':'连续画'
+  const v=state.visual, checking=v?.phase==='checking'
+  const visualActive=active && !!v
+  $('mode').disabled=visualActive
+  $('play').textContent=checking?'Ⅱ 暂停':({drawing:'Ⅱ 暂停',paused:'▶ 继续',completed:'▶ 重新画',cancelled:'▶ 重新画'})[s]||'▶ 开始画'
+  const phases={checking:'核对截图中',drawing:'视觉绘画',paused:'已暂停',verified:'已核对完成',cancelled:'已取消'}
+  $('phase').textContent=v?phases[v.phase]+' · 已核对 '+v.checked+'/'+total+' 笔':'视觉绘画'
+  if(state.motion?.backend==='mujoco'){
+    $('phase').textContent+=' · PiPER 仿真 '+state.motion.normal_n.toFixed(2)+' N'
+  }
+  $('observation').textContent=checking?'画笔已停，正在对比当前笔迹与预期图。':
+    v?.phase==='cancelled'?'本轮已结束。':
+    v?.phase==='paused'&&!v.observation?'当前笔迹已保留，继续时会重新核对。':
+    v?.observation||'模型将核对虚拟画板截图并控制绘画。可随时暂停和继续。'
+  const waiting=state.planning || (!active && state.thinking)
+  $('cancel').disabled=!active&&!waiting&&s!=='ready'
+  $('cancel').textContent=state.planning?'取消规划':'取消'
+  $('activity').textContent=state.planning?'InkSteps 正在为「'+state.planning+'」规划笔画…':state.thinking?'小墨正在思考…':''
+  $('file').disabled=$('sample').disabled=active||busy||!!waiting
+  $('play').disabled=busy||!!waiting
+  $('mode').textContent=visualActive?'视觉核对':teaching?'分组等待':'连续绘画'
   $('speed').textContent=speed+'×'
-  $('badge').textContent=labels[s]
+  $('badge').textContent=checking?'核对中':labels[s]
   $('part').textContent=s==='completed'?'完成':part
   $('count').textContent=index+' / '+total+' 笔'
   const progress=document.querySelector('progress')
@@ -76,16 +118,19 @@ function update(){
 socket.onmessage=({data})=>{
   const m=JSON.parse(data)
   if(m.type==='answer'){
-    bubble(m.text)
+    bubble(m.text,false,m.frame)
     if(aloud)voice.speak(m.text)
   }
   if(m.type==='plan'){
+    const planBefore=plan
     plan=m
     voice.configure(m.voice)
     $('title').textContent=m.name
     $('model').textContent=m.provider
     $('network').textContent='● 已连接'
-    bubble('今天画「'+m.name+'」，共 '+m.total+' 笔。说“开始画”就能落笔，想跟着学可以切换到教学模式。')
+    if(room)bubble('正在查看 Dify 会话中的「'+m.name+'」。请在 Dify 中控制画笔。')
+    else if(!planBefore)bubble('你想画什么？可以说“画一只小猫”，再说“开始画”让我逐组画完。')
+    else if(!m.generated)bubble('「'+m.name+'」已准备好，共 '+m.total+' 笔。说“开始画”开始逐组核对。')
   }
   if(['plan','tick'].includes(m.type)){state=m;update()}
 }
@@ -95,8 +140,16 @@ socket.onclose=()=>{
   voice.interrupt()
   document.querySelectorAll('button,input').forEach(el=>el.disabled=true)
 }
-function command(action){voice.interrupt();send({type:'cmd',action})}
-$('play').onclick=()=>command(({drawing:'pause',paused:'resume'})[state.state]||'start')
+function command(action){
+  voice.interrupt()
+  const msg={type:'cmd',action}
+  if(['pause','resume','cancel'].includes(action)||(action==='start'&&state.state==='ready')){
+    msg.task_id=state.task_id
+    if(action==='resume'&&state.visual?.checkpoint_id)msg.checkpoint_id=state.visual.checkpoint_id
+  }
+  send(msg)
+}
+$('play').onclick=()=>command(state.visual?.phase==='checking'?'pause':({drawing:'pause',paused:'resume'})[state.state]||'start')
 for(const action of ['cancel','faster','slower'])$(action).onclick=()=>command(action)
 $('mode').onclick=()=>command(state.teaching?'auto':'teach')
 $('sample').onclick=()=>send({type:'load',id:'sample'})
@@ -109,10 +162,9 @@ $('file').onchange=async e=>{
   update()
   $('loading').textContent='正在规划笔画，可以继续聊天…'
   try{
-    const res=await fetch('/api/plan?include_trace=false',{method:'POST',headers:{'Content-Type':'image/png'},body:file})
+    const res=await fetch('/api/prepare',{method:'POST',headers:{'Content-Type':'image/png'},body:file})
     const result=await res.json()
-    if(!res.ok)throw Error(result.detail)
-    send({type:'load',id:result.plan_id})
+    if(!res.ok && result.error!=='cancelled')throw Error(result.message||result.detail||'备画失败')
     $('loading').textContent=''
   }catch(err){$('loading').textContent=err.message}
   finally{busy=false;update()}
@@ -135,3 +187,71 @@ $('audio').onclick=()=>{
   if(aloud)voice.speak('你好，我是小墨。');else voice.interrupt()
 }
 $('hush').onclick=()=>{voice.interrupt();send({type:'interrupt'})}
+
+// Keep in-progress pointer feedback separate from the last authoritative frame.
+const preview=document.createElement('canvas')
+preview.id='preview'
+preview.width=preview.height=1080
+canvas.after(preview)
+const brush=preview.getContext('2d')
+brush.scale(3,3)
+brush.strokeStyle='#a34721'
+brush.lineWidth=4
+brush.lineCap='round'
+let marking=false, drag=null
+function clearDrag(){
+  drag=null
+  brush.clearRect(0,0,360,360)
+}
+function trialStatus(){
+  const trial=state.ink_trial
+  $('trial').hidden=room!==null || !trial
+  const locked=!trial || trial.checking || state.visual?.phase==='checking'
+  if(locked || (drag && drag.task!==state.task_id)){
+    marking=false
+    clearDrag()
+  }
+  canvas.classList.toggle('marking',marking)
+  $('pen').setAttribute('aria-pressed',String(marking))
+  $('pen').textContent=marking?'退出添笔':'手动添笔'
+  if(!trial)return
+  $('pen').disabled=locked
+  $('erase').disabled=locked || !trial.count
+  $('inspect').disabled=locked || state.state==='drawing'
+  $('marks').textContent='添笔 '+trial.count+' 条'
+  $('finding').textContent=trial.checking?'视觉模型正在对比两张画板…':
+    trial.result || (state.state==='drawing'?'可直接添笔，组末自动核对。暂停后可单独核对。':
+    marking?'在画板上拖动鼠标或触控笔，松开后提交。':'可在画板上添线，单独核对不会启动机械臂。')
+}
+$('pen').onclick=()=>{marking=!marking;clearDrag();trialStatus()}
+for(const [id,action] of [['inspect','check'],['erase','clear']]){
+  $(id).onclick=()=>{clearDrag();send({type:'ink_trial',action,task_id:state.task_id})}
+}
+function boardPoint(e){
+  const r=canvas.getBoundingClientRect(), size=Math.min(r.width,r.height)
+  return [180+(e.clientX-r.left-r.width/2)*360/size,
+          180+(e.clientY-r.top-r.height/2)*360/size]
+}
+canvas.onpointerdown=e=>{
+  if(!marking || drag || e.button!==0)return
+  const p=boardPoint(e)
+  if(p.some(v=>v<0 || v>360))return
+  canvas.setPointerCapture(e.pointerId)
+  drag={id:e.pointerId,task:state.task_id,points:[p]}
+}
+canvas.onpointermove=e=>{
+  if(!drag || drag.id!==e.pointerId || drag.points.length>=2048)return
+  const p=boardPoint(e).map(v=>Math.max(0,Math.min(360,v)))
+  brush.beginPath()
+  brush.moveTo(...drag.points.at(-1))
+  brush.lineTo(...p)
+  brush.stroke()
+  drag.points.push(p)
+}
+canvas.onpointerup=e=>{
+  if(!drag || drag.id!==e.pointerId)return
+  canvas.onpointermove(e)
+  send({type:'ink_trial',action:'add',task_id:drag.task,points:drag.points})
+  clearDrag()
+}
+canvas.onpointercancel=clearDrag

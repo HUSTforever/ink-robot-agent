@@ -1,0 +1,14 @@
+pause_at: group
+turns: [你, 小墨]
+local:
+  coop_next: '下一步|继续|轮到你了|该你了|到你了|轮到我了|该我了|我来|交给你了'
+  coop_swap: '换人|你先来|我先来|交换|换对方'
+tools:
+  - name: coop_next
+    description: 当前轮到的一方画下一组，画完自动停下并换人
+    action: next
+  - name: coop_swap
+    description: 不落笔，把下一组直接换给对方
+    action: swap
+feedback: '{completed_part}画好了。轮到{next_turn}，下一组画{next_part}，说“下一步”或“换人”。'
+completed: '合作画完成啦！我们一起画完了 {total} 笔、{groups} 组。'

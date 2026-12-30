@@ -48,8 +48,8 @@ workflow:
       targetPosition: left
       data:
         type: start
-        title: 输入轨迹或几何路径
-        desc: 支持 InkSteps 的 trace、01 的 paths 或分组摘要。
+        title: 输入 InkSteps 规划结果
+        desc: 使用 InkSteps trace 或其分组摘要。
         selected: false
         variables:
         - variable: plan
@@ -96,7 +96,7 @@ workflow:
           def main(plan,style):
               try:
                   raw=json.loads(plan)
-                  strokes=raw.get('trace',raw.get('groups',raw.get('paths'))) if isinstance(raw,dict) else raw
+                  strokes=raw.get('trace',raw.get('groups')) if isinstance(raw,dict) else raw
                   assert isinstance(strokes,list) and 1<=len(strokes)<=200
                   groups=[];ids=set();total=0
                   for row in strokes:
@@ -113,12 +113,8 @@ workflow:
                           stamps=row['ms']
                           assert stamps and stamps[0]==0 and stamps==sorted(stamps)
                           duration=int(stamps[-1])
-                      elif 'points' in row:
-                          pts=row['points']
-                          assert len(pts)>1
-                          duration=round(min(3800, max(360,300+6*sum(math.dist(a,b) for a,b in zip(pts,pts[1:])))))
                       else:
-                          duration=int(row.get('duration_ms',count*1000))
+                          duration=int(row['duration_ms'])
                       assert 0<duration<=600000
                       groups[-1]['duration_ms']+=duration
                       groups[-1]['strokes']+=count

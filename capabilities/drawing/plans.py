@@ -10,11 +10,12 @@ class Plans:
         self.capacity = capacity
         self.traces = {}
         self.ids = {}
+        self.images = {}
         self.pending = {}
 
-    async def get(self, png):
+    async def get(self, png, *, fresh=False):
         digest = sha256(png).digest()
-        if digest in self.ids:
+        if not fresh and digest in self.ids:
             key = self.ids.pop(digest)
             self.ids[digest] = key
             return key, 'hit'
@@ -27,17 +28,32 @@ class Plans:
             status = 'miss'
         return await asyncio.shield(task), status
 
+    def discard(self, key):
+        """Do not reuse an invalid trace, or remove a newer plan for the same image."""
+        png = self.images.pop(key, None)
+        self.traces.pop(key, None)
+        if png is not None:
+            digest = sha256(png).digest()
+            if self.ids.get(digest) == key:
+                del self.ids[digest]
+
     async def _compute(self, digest, png):
         try:
             trace = (await self.infer(png))['trace']
             if not trace:
                 raise ValueError('没有找到笔画')
+            old = self.ids.pop(digest, None)
+            if old is not None:
+                self.traces.pop(old, None)
+                self.images.pop(old, None)
             if len(self.ids) >= self.capacity:
                 old = self.ids.pop(next(iter(self.ids)))
-                del self.traces[old]
+                self.traces.pop(old, None)
+                self.images.pop(old, None)
             key = uuid4().hex
             self.ids[digest] = key
             self.traces[key] = trace
+            self.images[key] = png
             return key
         finally:
             del self.pending[digest]

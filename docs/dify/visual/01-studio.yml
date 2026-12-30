@@ -1,7 +1,7 @@
 app:
-  name: 小墨 01 · 对话与即时画稿
+  name: 小墨 01 · 互动与目标简笔画
   mode: advanced-chat
-  description: 短指令、会话复用、五组模板、DeepSeek 生成与可校验矢量输出。
+  description: 生成无笔顺的目标图，导出给本地 InkSteps。按机器人回执与用户对话。
   icon: 🎨
   icon_background: '#FFEAD5'
   use_icon_as_answer_icon: false
@@ -24,29 +24,29 @@ workflow:
     - conversation
     - last_query
   - id: 93dccb44-8650-4ff7-8c58-797c46105409
-    name: last_plan
+    name: last_preview
     value: ''
     value_type: string
     description: ''
     selector:
     - conversation
-    - last_plan
+    - last_preview
   - id: d87695f0-c064-4296-bf8b-e841b013b5bd
-    name: last_script
+    name: progress
     value: ''
     value_type: string
     description: ''
     selector:
     - conversation
-    - last_script
+    - progress
   - id: 748d76e7-7657-4002-9290-1ccc5b3c18e5
-    name: last_paths
+    name: last_sketch
     value: ''
     value_type: string
     description: ''
     selector:
     - conversation
-    - last_paths
+    - last_sketch
   - id: e4d93474-7a8d-49cb-b730-af1dbafc4257
     name: last_svg
     value: ''
@@ -70,7 +70,7 @@ workflow:
     - env
     - assets
     value_type: string
-    value: '{"山峰": {"groups": [["山峰", [[25, 270, 143, 70, 220, 195, 258, 130, 334, 270, 25, 270]]], ["太阳", [[262, 61, 27]]]]}}'
+    value: '{"山峰": {"title": "山峰", "shapes": [[25, 270, 143, 70, 220, 195, 258, 130, 334, 270, 25, 270], [262, 61, 27]]}}'
     description: 可编辑的跨会话画稿词典
   features:
     file_upload:
@@ -137,7 +137,7 @@ workflow:
           import json, math, re, time
           def main(q,bank,last,saved):
               q=q.strip().rstrip('。！？!?')
-              cmd={'开始':'start','开始画':'start','暂停':'pause','等一下':'pause','继续':'resume','取消':'cancel','慢一点':'slower','快一点':'faster','教学模式':'teach','自动模式':'auto','画到哪了':'status','打断':'interrupt'}
+              cmd={'开始':'start','开始画':'start','暂停':'pause','等一下':'pause','继续':'resume','取消':'cancel','慢一点':'slower','快一点':'faster','教学模式':'teach','画第一步':'step','自动模式':'auto','全部画完':'finish','画到哪了':'status','打断':'interrupt'}
               alias={'太阳':'太阳','小太阳':'太阳','房子':'小屋','小房子':'小屋','小屋':'小屋','小猫':'小猫','猫咪':'小猫','猫':'小猫','小猫咪':'小猫','小鱼':'小鱼','鱼':'小鱼','小花':'花','花':'花'}
               name=re.sub(r'^(请|帮我|请帮我|我想|我们来)?画(一只|一个|一朵|一条|个)?','',q)
               try:
@@ -145,7 +145,7 @@ workflow:
                   asset=assets.get(name) if isinstance(assets,dict) else None
               except ValueError:
                   asset=None
-              route='feedback' if q.startswith('反馈 ') else 'export' if q in ('导出轨迹','导出讲解','导出画稿') else 'cmd' if q in cmd else 'hit' if saved and (q==last or q in ('再画一次','重画')) else 'template' if name in alias or asset else 'draw' if re.match(r'^(请帮我|帮我|请|我想|我们来|能不能)?画',q) else 'chat'
+              route='feedback' if q.startswith('反馈 ') else 'export' if q in ('导出简笔画','导出画稿') else 'cmd' if q in cmd else 'hit' if saved and (q==last or q in ('再画一次','重画')) else 'template' if name in alias or asset else 'draw' if re.match(r'^(请帮我|帮我|请|我想|我们来|能不能|能帮我|可以帮我)?画',q) else 'chat'
               return dict(route=route,query=q,action=cmd.get(q,''),subject=alias.get(name,''),asset=json.dumps(asset,ensure_ascii=False) if asset else '')
         variables:
         - variable: q
@@ -163,7 +163,7 @@ workflow:
         - variable: saved
           value_selector:
           - conversation
-          - last_plan
+          - last_preview
         outputs:
           route:
             type: string
@@ -283,7 +283,9 @@ workflow:
         title: 控制请求 · 等待回执
         desc: ''
         selected: false
-        answer: 已识别控制请求 {{#1798510000001.action#}}。实际进度以画板回执为准。
+        answer: |-
+          已识别控制请求 {{#1798510000001.action#}}。实际进度以画板回执为准。
+          最近的机器人回执 {{#conversation.progress#}}
         variables: []
     - id: '1798510000004'
       type: custom
@@ -305,7 +307,7 @@ workflow:
         selected: false
         answer: |-
           复用上次画稿。
-          {{#conversation.last_plan#}}
+          {{#conversation.last_preview#}}
         variables: []
     - id: '1798510000005'
       type: custom
@@ -327,16 +329,17 @@ workflow:
         selected: false
         code_language: python3
         code: |-
-          import json, math, re, time
+          import json
           def main(name,asset):
               library={
-              '太阳':[['圆脸',[[180,180,70]]],['光线',[[180+round(92*math.cos(i*math.pi/4)),180+round(92*math.sin(i*math.pi/4)),180+round(130*math.cos(i*math.pi/4)),180+round(130*math.sin(i*math.pi/4))] for i in range(8)]]],
-              '小屋':[['屋顶',[[40,155,180,48,320,155,40,155]]],['墙面',[[68,155,68,305,292,305,292,155]]],['门窗',[[158,305,158,222,202,222,202,305],[115,201,20],[245,201,20]]]],
-              '小猫':[['脸和耳朵',[[65,150,60,60,130,103,230,103,300,60,295,150,306,215,275,265,222,288,138,288,85,265,54,215,65,150]]],['眼睛',[[128,170,12],[232,170,12]]],['鼻子和胡须',[[163,205,197,205,180,221,163,205],[180,221,165,234],[180,221,195,234],[116,212,24,196],[116,224,24,240],[244,212,336,196],[244,224,336,240]]]],
-              '小鱼':[['鱼身',[[48,180,110,113,190,108,264,180,190,252,110,247,48,180]]],['尾巴',[[264,180,322,126,322,234,264,180]]],['眼睛',[[104,164,10]]]],
-              '花':[['花心',[[180,132,24]]],['花瓣',[[180+round(50*math.cos(i*math.pi/3)),132+round(50*math.sin(i*math.pi/3)),25] for i in range(6)]],['茎叶',[[180,207,180,320],[180,286,128,275,105,239,149,249,180,286]]]]}
+                "小猫": [[65, 150, 60, 60, 130, 103, 230, 103, 300, 60, 295, 150, 306, 215, 275, 265, 222, 288, 138, 288, 85, 265, 54, 215, 65, 150], [128, 170, 12], [232, 170, 12], [163, 205, 197, 205, 180, 221, 163, 205], [180, 221, 165, 234], [180, 221, 195, 234], [116, 212, 24, 196], [116, 224, 24, 240], [244, 212, 336, 196], [244, 224, 336, 240]],
+                "太阳": [[180, 180, 70], [272, 180, 310, 180], [245, 245, 272, 272], [180, 272, 180, 310], [115, 245, 88, 272], [88, 180, 50, 180], [115, 115, 88, 88], [180, 88, 180, 50], [245, 115, 272, 88]],
+                "小屋": [[40, 155, 180, 48, 320, 155, 40, 155], [68, 155, 68, 305, 292, 305, 292, 155], [158, 305, 158, 222, 202, 222, 202, 305], [115, 201, 20], [245, 201, 20]],
+                "小鱼": [[48, 180, 110, 113, 190, 108, 264, 180, 190, 252, 110, 247, 48, 180], [264, 180, 322, 126, 322, 234, 264, 180], [104, 164, 10]],
+                "花": [[180, 132, 24], [230, 132, 25], [205, 175, 25], [155, 175, 25], [130, 132, 25], [155, 89, 25], [205, 89, 25], [180, 207, 180, 320], [180, 286, 128, 275, 105, 239, 149, 249, 180, 286]]
+              }
               if asset: return {'spec':asset}
-              return {'spec':json.dumps({'title':name,'groups':library[name]},ensure_ascii=False)}
+              return {'spec':json.dumps({'title':name,'shapes':library[name]},ensure_ascii=False)}
         variables:
         - variable: name
           value_selector:
@@ -368,7 +371,7 @@ workflow:
         title: 先回应，再并行准备画稿
         desc: ''
         selected: false
-        answer: 我来把这个画面拆成几笔简单的线条。
+        answer: 我来准备一张白底黑线的简笔画。
         variables: []
     - id: '1798510000007'
       type: custom
@@ -385,7 +388,7 @@ workflow:
       targetPosition: left
       data:
         type: llm
-        title: 一次生成几何和教学分组
+        title: 理解画面，生成目标简笔画
         desc: ''
         selected: false
         model:
@@ -405,8 +408,7 @@ workflow:
         prompt_template:
         - id: c90444b0-9b8f-4afa-a07d-9143c496b350
           role: system
-          text: 只输出 JSON，格式 {"title":"名称","groups":[["部件名",[[180,180,50],[20,40,50,60]]]]}。在 360×360 白底画布上用黑线画用户指定简笔画。三数表示圆心和半径，其余为偶数长度的折线坐标。所有点及圆均留在 8 到 352。按教学顺序安排
-            1 到 6 组，共不超过 24 笔。保留姿态、配饰。仅使用短中文名称。不要输出程序或控制指令。
+          text: 只输出 JSON，格式 {"title":"名称","shapes":[[180,180,50],[20,40,50,60]]}。在 360×360 白底画布上用黑线画用户指定的单物体简笔画。保留姿态、配饰。三个整数表示圆心和半径，其余为偶数长度的折线坐标，最多 48 个整数。整数及圆的外沿都在 8 到 352 以内。最多 32 个图形，顺序无关。标题用简短中文。不要输出笔顺、分组、时间、讲解或控制指令。
         - id: 266a95de-a8f6-467d-964e-08ac9153a218
           role: user
           text: '{{#1798510000001.query#}}'
@@ -452,46 +454,49 @@ workflow:
       targetPosition: left
       data:
         type: code
-        title: 坐标校验与 SVG 绘制
+        title: 校验图形，生成 InkSteps 输入请求
         desc: ''
         selected: false
         code_language: python3
         code: |-
-          import json, math, re, time
+          import json, math, re
           def main(raw):
               try:
                   d=json.loads(raw)
-                  assert isinstance(d,dict) and 1<=len(d['groups'])<=6
-                  svg=[]; script=[];paths=[]
-                  for gid,(name,strokes) in enumerate(d['groups'],1):
-                      assert re.fullmatch(r'[\u4e00-\u9fff0-9]{1,14}',name) and strokes
-                      for v in strokes:
-                          assert isinstance(v,list) and all(type(x) in (float,int) and 8<=x<=352 for x in v)
-                          if len(v)==3:
-                              x,y,r=v
-                              assert 8+r<=x<=352-r and 8+r<=y<=352-r
-                              pts=[[round(x+r*math.cos(i*math.pi/24),2),round(y+r*math.sin(i*math.pi/24),2)] for i in range(49)]
-                              svg.append(f'<circle cx="{x}" cy="{y}" r="{r}"/>')
-                          else:
-                              assert 4<=len(v)<=48 and len(v)%2==0
-                              pts=list(zip(v[::2],v[1::2]))
-                              svg.append('<polyline points="'+' '.join(f'{x},{y}' for x,y in pts)+'"/>')
-                          paths.append(dict(group=gid,part=name,points=pts))
-                          assert len(paths)<=32
-                      script.append(dict(group_id=gid,before=f'第{gid}步，画{name}，共{len(strokes)}笔。',after=f'{name}画好了。'))
+                  if set(d)!={'title','shapes'} or not re.fullmatch(r'[一-鿿0-9]{1,24}',d['title']):
+                      raise ValueError()
+                  if not isinstance(d['shapes'],list) or not 1<=len(d['shapes'])<=32:
+                      raise ValueError()
+                  svg=[]; outlines=[]
+                  for v in d['shapes']:
+                      if not isinstance(v,list) or not all(type(x)==int and 8<=x<=352 for x in v):
+                          raise ValueError()
+                      if len(v)==3:
+                          x,y,r=v
+                          if min(x,y)-r<8 or max(x,y)+r>352:
+                              raise ValueError()
+                          pts=[[round(x+r*math.cos(i*math.pi/24),2),round(y+r*math.sin(i*math.pi/24),2)] for i in range(49)]
+                          svg.append(f'<circle cx="{x}" cy="{y}" r="{r}"/>')
+                      else:
+                          pts=list(zip(v[::2],v[1::2]))
+                          if len(v)>48 or len(v)%2 or len(set(pts))<2:
+                              raise ValueError()
+                          svg.append('<polyline points="'+' '.join(f'{x},{y}' for x,y in pts)+'"/>')
+                      outlines.append(pts)
                   img='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" width="360" height="360"><g fill="none" stroke="black" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">'+''.join(svg)+'</g></svg>'
                   dots=[[0]*32 for _ in range(16)]
-                  for path in paths:
-                      for (x,y),(u,v) in zip(path['points'],path['points'][1:]):
+                  for pts in outlines:
+                      for (x,y),(u,v) in zip(pts,pts[1:]):
                           steps=max(1,math.ceil(math.hypot(u-x,v-y)/3))
                           for i in range(steps+1):
                               a,b=int((x+(u-x)*i/steps)*64/360),int((y+(v-y)*i/steps)*64/360)
                               dots[b//4][a//2]|=((1,2,4,64),(8,16,32,128))[a%2][b%4]
                   preview='\n'.join(''.join(chr(10240+n) for n in row) for row in dots)
-                  result='```text\n'+preview+'\n```\n'+ '\n'.join(i['before'] for i in script)
-                  return dict(valid='yes',reset='[]',svg=img,result=result,script=json.dumps(script,ensure_ascii=False),paths=json.dumps(paths,ensure_ascii=False))
+                  result='```text\n'+preview+'\n```\n目标图已生成。发送“导出简笔画”获取本地规划请求，笔顺由 InkSteps 确定。'
+                  request=json.dumps(dict(type='sketch',image=d),ensure_ascii=False)
+                  return dict(valid='yes',reset='[]',svg=img,result=result,progress='',sketch=request)
               except Exception:
-                  return dict(valid='no',reset='[]',svg='',result='画稿超出范围，请减少细节后再试。',script='[]',paths='[]')
+                  return dict(valid='no',reset='[]',svg='',result='画稿超出范围，请减少细节后再试。',progress='',sketch='')
         variables:
         - variable: raw
           value_selector:
@@ -501,19 +506,19 @@ workflow:
           valid:
             type: string
             children: null
-          result:
-            type: string
-            children: null
-          script:
-            type: string
-            children: null
-          paths:
-            type: string
-            children: null
           svg:
             type: string
             children: null
           reset:
+            type: string
+            children: null
+          result:
+            type: string
+            children: null
+          progress:
+            type: string
+            children: null
+          sketch:
             type: string
             children: null
     - id: '1798510000010'
@@ -578,7 +583,7 @@ workflow:
           operation: over-write
           variable_selector:
           - conversation
-          - last_plan
+          - last_preview
           value:
           - '1798510000009'
           - result
@@ -586,18 +591,18 @@ workflow:
           operation: over-write
           variable_selector:
           - conversation
-          - last_script
+          - progress
           value:
           - '1798510000009'
-          - script
+          - progress
         - input_type: variable
           operation: over-write
           variable_selector:
           - conversation
-          - last_paths
+          - last_sketch
           value:
           - '1798510000009'
-          - paths
+          - sketch
         - input_type: variable
           operation: over-write
           variable_selector:
@@ -629,7 +634,7 @@ workflow:
       targetPosition: left
       data:
         type: answer
-        title: 输出简笔画与分步讲解
+        title: 输出目标图预览
         desc: ''
         selected: false
         answer: '{{#1798510000009.result#}}'
@@ -669,27 +674,22 @@ workflow:
       targetPosition: left
       data:
         type: code
-        title: 读取本轮制品
+        title: 导出简笔画请求或 SVG
         desc: ''
         selected: false
         code_language: python3
         code: |-
-          import json, math, re, time
-          def main(q,paths,script,svg):
-              return dict(result={'导出轨迹':paths,'导出讲解':script,'导出画稿':svg}.get(q) or '请先画一幅画。')
+          def main(q,sketch,svg):
+              return dict(result={'导出简笔画':sketch,'导出画稿':svg}.get(q) or '请先画一幅画。')
         variables:
         - variable: q
           value_selector:
           - '1798510000001'
           - query
-        - variable: paths
+        - variable: sketch
           value_selector:
           - conversation
-          - last_paths
-        - variable: script
-          value_selector:
-          - conversation
-          - last_script
+          - last_sketch
         - variable: svg
           value_selector:
           - conversation
@@ -756,7 +756,7 @@ workflow:
         prompt_template:
         - id: df08c9ce-933c-4d55-a25e-1975e3630131
           role: system
-          text: 你是中文绘画老师小墨。用一两句自然语言回答。不要声称机器人已经执行任何动作。用户想绘画时建议用“画…”指定主体。
+          text: 你是中文绘画老师小墨。用一两句自然语言回答。不要声称机器人已经执行任何动作。用户想绘画时建议用“画…”指定主体。最近画稿需求为 {{#conversation.last_query#}}。最近机器人回执为 {{#conversation.progress#}}。只依据回执说明进度，空值表示尚未收到。
         - id: 809f21f6-4b81-4fe9-a7fd-353a03ec3b4b
           role: user
           text: '{{#sys.query#}}'
@@ -795,19 +795,18 @@ workflow:
       targetPosition: left
       data:
         type: code
-        title: 绑定本轮脚本和事件历史
+        title: 读取机器人回执和可选的 InkSteps 讲解
         desc: ''
         selected: false
         code_language: python3
         code: |-
           import json, math, re, time
-          def main(q,script,seen):
+          def main(q,seen):
               try:
                   d=json.loads(q.split(' ',1)[1])
                   assert isinstance(d,dict)
                   ev=d.pop('event')
                   assert isinstance(ev,str)
-                  d['script']=json.loads(script or '[]')
                   d['seen_events']=json.loads(seen or '[]')
                   return dict(event=ev,context=json.dumps(d,ensure_ascii=False))
               except Exception:
@@ -817,10 +816,6 @@ workflow:
           value_selector:
           - '1798510000001'
           - query
-        - variable: script
-          value_selector:
-          - conversation
-          - last_script
         - variable: seen
           value_selector:
           - conversation
@@ -960,6 +955,7 @@ workflow:
                   "teaching": teaching,
                   "progress": {
                       "index": index,
+                      "part": _text(ctx.get("part"))[:24] if ctx else "",
                       "total": total,
                       "group_id": group_id,
                   },
@@ -1154,7 +1150,8 @@ workflow:
               action=d['action']
               tips={'ignore':'已忽略过期、无效或重复事件。','clear':'已生成清空朗读队列的请求。','stop':'收到异常，请停止绘画并核对状态。','silent':'已更新进度。'}
               text=d.get('speak') or (d.get('prefetch') or {}).get('before') or tips.get(action,'已处理。')
-              return dict(seen=json.dumps(keys[-64:],ensure_ascii=False),reply=text)
+              progress=json.dumps(dict(event=d['event'],**d['progress']),ensure_ascii=False)
+              return dict(progress=progress,seen=json.dumps(keys[-64:],ensure_ascii=False),reply=text)
         variables:
         - variable: result
           value_selector:
@@ -1169,6 +1166,9 @@ workflow:
             type: string
             children: null
           reply:
+            type: string
+            children: null
+          progress:
             type: string
             children: null
     - id: '1798510000023'
@@ -1199,6 +1199,14 @@ workflow:
           value:
           - '1798510000022'
           - seen
+        - input_type: variable
+          operation: over-write
+          variable_selector:
+          - conversation
+          - progress
+          value:
+          - '1798510000022'
+          - progress
     - id: '1798510000024'
       type: custom
       position:
@@ -1326,7 +1334,8 @@ workflow:
               action=d['action']
               tips={'ignore':'已忽略过期、无效或重复事件。','clear':'已生成清空朗读队列的请求。','stop':'收到异常，请停止绘画并核对状态。','silent':'已更新进度。'}
               text=d.get('speak') or (d.get('prefetch') or {}).get('before') or tips.get(action,'已处理。')
-              return dict(seen=json.dumps(keys[-64:],ensure_ascii=False),reply=text)
+              progress=json.dumps(dict(event=d['event'],**d['progress']),ensure_ascii=False)
+              return dict(progress=progress,seen=json.dumps(keys[-64:],ensure_ascii=False),reply=text)
         variables:
         - variable: result
           value_selector:
@@ -1341,6 +1350,9 @@ workflow:
             type: string
             children: null
           reply:
+            type: string
+            children: null
+          progress:
             type: string
             children: null
     - id: '1798510000027'
@@ -1371,6 +1383,14 @@ workflow:
           value:
           - '1798510000026'
           - seen
+        - input_type: variable
+          operation: over-write
+          variable_selector:
+          - conversation
+          - progress
+          value:
+          - '1798510000026'
+          - progress
     - id: '1798510000028'
       type: custom
       position:
@@ -1501,7 +1521,8 @@ workflow:
               action=d['action']
               tips={'ignore':'已忽略过期、无效或重复事件。','clear':'已生成清空朗读队列的请求。','stop':'收到异常，请停止绘画并核对状态。','silent':'已更新进度。'}
               text=d.get('speak') or (d.get('prefetch') or {}).get('before') or tips.get(action,'已处理。')
-              return dict(seen=json.dumps(keys[-64:],ensure_ascii=False),reply=text)
+              progress=json.dumps(dict(event=d['event'],**d['progress']),ensure_ascii=False)
+              return dict(progress=progress,seen=json.dumps(keys[-64:],ensure_ascii=False),reply=text)
         variables:
         - variable: result
           value_selector:
@@ -1516,6 +1537,9 @@ workflow:
             type: string
             children: null
           reply:
+            type: string
+            children: null
+          progress:
             type: string
             children: null
     - id: '1798510000031'
@@ -1546,6 +1570,14 @@ workflow:
           value:
           - '1798510000030'
           - seen
+        - input_type: variable
+          operation: over-write
+          variable_selector:
+          - conversation
+          - progress
+          value:
+          - '1798510000030'
+          - progress
     - id: '1798510000032'
       type: custom
       position:
@@ -1654,7 +1686,8 @@ workflow:
               action=d['action']
               tips={'ignore':'已忽略过期、无效或重复事件。','clear':'已生成清空朗读队列的请求。','stop':'收到异常，请停止绘画并核对状态。','silent':'已更新进度。'}
               text=d.get('speak') or (d.get('prefetch') or {}).get('before') or tips.get(action,'已处理。')
-              return dict(seen=json.dumps(keys[-64:],ensure_ascii=False),reply=text)
+              progress=json.dumps(dict(event=d['event'],**d['progress']),ensure_ascii=False)
+              return dict(progress=progress,seen=json.dumps(keys[-64:],ensure_ascii=False),reply=text)
         variables:
         - variable: result
           value_selector:
@@ -1669,6 +1702,9 @@ workflow:
             type: string
             children: null
           reply:
+            type: string
+            children: null
+          progress:
             type: string
             children: null
     - id: '1798510000035'
@@ -1699,6 +1735,14 @@ workflow:
           value:
           - '1798510000034'
           - seen
+        - input_type: variable
+          operation: over-write
+          variable_selector:
+          - conversation
+          - progress
+          value:
+          - '1798510000034'
+          - progress
     - id: '1798510000036'
       type: custom
       position:
@@ -1788,7 +1832,8 @@ workflow:
               action=d['action']
               tips={'ignore':'已忽略过期、无效或重复事件。','clear':'已生成清空朗读队列的请求。','stop':'收到异常，请停止绘画并核对状态。','silent':'已更新进度。'}
               text=d.get('speak') or (d.get('prefetch') or {}).get('before') or tips.get(action,'已处理。')
-              return dict(seen=json.dumps(keys[-64:],ensure_ascii=False),reply=text)
+              progress=json.dumps(dict(event=d['event'],**d['progress']),ensure_ascii=False)
+              return dict(progress=progress,seen=json.dumps(keys[-64:],ensure_ascii=False),reply=text)
         variables:
         - variable: result
           value_selector:
@@ -1803,6 +1848,9 @@ workflow:
             type: string
             children: null
           reply:
+            type: string
+            children: null
+          progress:
             type: string
             children: null
     - id: '1798510000039'
@@ -1833,6 +1881,14 @@ workflow:
           value:
           - '1798510000038'
           - seen
+        - input_type: variable
+          operation: over-write
+          variable_selector:
+          - conversation
+          - progress
+          value:
+          - '1798510000038'
+          - progress
     - id: '1798510000040'
       type: custom
       position:
@@ -1923,7 +1979,8 @@ workflow:
               action=d['action']
               tips={'ignore':'已忽略过期、无效或重复事件。','clear':'已生成清空朗读队列的请求。','stop':'收到异常，请停止绘画并核对状态。','silent':'已更新进度。'}
               text=d.get('speak') or (d.get('prefetch') or {}).get('before') or tips.get(action,'已处理。')
-              return dict(seen=json.dumps(keys[-64:],ensure_ascii=False),reply=text)
+              progress=json.dumps(dict(event=d['event'],**d['progress']),ensure_ascii=False)
+              return dict(progress=progress,seen=json.dumps(keys[-64:],ensure_ascii=False),reply=text)
         variables:
         - variable: result
           value_selector:
@@ -1938,6 +1995,9 @@ workflow:
             type: string
             children: null
           reply:
+            type: string
+            children: null
+          progress:
             type: string
             children: null
     - id: '1798510000043'
@@ -1968,6 +2028,14 @@ workflow:
           value:
           - '1798510000042'
           - seen
+        - input_type: variable
+          operation: over-write
+          variable_selector:
+          - conversation
+          - progress
+          value:
+          - '1798510000042'
+          - progress
     - id: '1798510000044'
       type: custom
       position:

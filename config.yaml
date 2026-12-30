@@ -1,6 +1,10 @@
 server:
   port: 8765
 model:
+  # 通用交互模型经 OpenAI 兼容接口调用：本地部署时指向本机模型网关，
+  # 对话和视觉核对共用 .env 配置的模型（LLM_URL / LLM_API_KEY / LLM_MODEL，
+  # 兼容旧名 CHAT_URL / DEEPSEEK_API_KEY / DEEPSEEK_MODEL）。
+  progress_feedback: false  # 默认本地讲解；设为 true 才额外尝试模型讲解
   name: deepseek-v4-flash
   url: https://api.deepseek.com/chat/completions
   timeout: 12
@@ -8,6 +12,7 @@ voice:
   language: zh-CN
   rate: 1.0
 robot:
+  backend: simulator  # simulator 轻量画板；mujoco 直接动力学；ros2 通过 ROS 2 控制 MuJoCo/真机
   speed: 1.0
   teaching: false
 inksteps:
@@ -16,3 +21,9 @@ inksteps:
   auto_restart: true     # 意外退出后自动重启推理进程
   threads: 8            # 本机 8 核实测，设为 2 可对照原始推理
   timeout: 150
+
+# 开启后会归档作品，默认仅本机对话模型能读取档案。
+memory:
+  enabled: true
+  profile: default
+  allow_remote: false  # 允许向远端对话模型发送档案、目录和检索结果

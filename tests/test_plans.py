@@ -31,3 +31,20 @@ class TestPlans(unittest.IsolatedAsyncioTestCase):
             await cache.get(b'png')
         self.assertFalse(cache.pending)
         self.assertFalse(cache.traces)
+
+    async def test_fresh_recomputes(self):
+        calls = []
+        async def infer(data):
+            calls.append(data)
+            return {'trace': [1]}
+        cache = Plans(infer)
+        first, status = await cache.get(b'a')
+        self.assertEqual(status, 'miss')
+        second, status = await cache.get(b'a')
+        self.assertEqual((second, status), (first, 'hit'))
+        fresh, status = await cache.get(b'a', fresh=True)
+        self.assertEqual(status, 'miss')
+        self.assertNotEqual(fresh, first)
+        self.assertEqual(calls, [b'a', b'a'])
+        self.assertIn(fresh, cache.images)
+        self.assertNotIn(first, cache.images)

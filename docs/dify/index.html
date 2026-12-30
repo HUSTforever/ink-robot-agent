@@ -6,24 +6,17 @@
 <style>
 body{background:#f4f6f4;margin:0;color:#153e41;font:16px system-ui,sans-serif}
 nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 4%;background:white;border-bottom:1px solid #dde7e3}
-button,a{font:inherit;padding:8px 16px;background:#eef4f2;color:#14594e;border:0;border-radius:10px;text-decoration:none;cursor:pointer}
-[aria-pressed=true]{background:#14594e;color:white}b{margin-right:auto}
+a{font:inherit;padding:8px 16px;background:#eef4f2;color:#14594e;border:0;border-radius:10px;text-decoration:none;cursor:pointer}
+b{margin-right:auto}
 main{overflow:auto;text-align:center}img{width:100%;max-height:calc(100vh - 95px);object-fit:contain;cursor:zoom-in}
 img.zoom{width:auto;max-height:none;cursor:zoom-out}
 </style>
 <nav><b>InkSteps　/　绘画工作流</b>
-<button aria-pressed="true" data-src="system.svg">系统全流程</button>
-<button aria-pressed="false" data-src="workflow.svg">Dify 节点图</button>
-<a href="inksteps.yml" download>下载 DSL</a></nav>
-<main><img src="system.svg" alt="绘画流程图，点击放大"></main>
+<a href="http://localhost:3000/app/1c9626d8-ed03-4eeb-a992-e6735646066f/workflow">打开本机 Dify</a>
+<a href="local-studio.yml" download>下载本机 Chatflow</a></nav>
+<main><img src="system.svg" alt="本地快路径、模型网关与共享 Session 架构图，点击放大"></main>
 <script>
 const img=document.querySelector('img')
-const buttons=document.querySelectorAll('button')
-for(const b of buttons)b.onclick=()=>{
-  for(const item of buttons)item.setAttribute('aria-pressed',String(item===b))
-  img.src=b.dataset.src
-  img.classList.remove('zoom')
-}
 img.onclick=()=>img.classList.toggle('zoom')
 </script>
 </html>

@@ -1,0 +1,14 @@
+pause_at: none
+auto_start: true
+local:
+  pause_drawing: '暂停|停一下|先停下?|等一下'
+  resume_drawing: '继续|接着画|恢复'
+tools:
+  - name: pause_drawing
+    description: 暂停当前连续绘制，之后可以继续
+    action: pause
+  - name: resume_drawing
+    description: 继续被暂停的连续绘制
+    action: resume
+feedback: ''
+completed: '一次画完啦！一共画了 {total} 笔、{groups} 组。'

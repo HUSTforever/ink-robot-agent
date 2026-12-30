@@ -2,39 +2,88 @@ import asyncio
 import logging
 import time
 from pathlib import Path
-from capabilities.drawing.plans import Plans
 
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect, HTTPException
+from fastapi import FastAPI, Query, Request, Response, WebSocket, WebSocketDisconnect, HTTPException
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from capabilities.drawing.inksteps import request_worker, prepare
+from capabilities.drawing.plans import Plans
+from capabilities.drawing.prompts import PromptCache
+from capabilities.drawing.sketch import Sketch
 from core.agent import Agent
-from providers.dialog import TOOLS
+from core.session import Session
+from memory.wiki import Wiki
+from settings import config
+from robot_tools.status_query import StatusQuery
+from providers import dialog, dify
+from providers.controls import (COMMANDS, CancelRequest, PauseRequest, PrepareRequest,
+                                ResumeRequest, StartRequest, check_origin, control,
+                                control_result, read_png)
 
 cache = Plans(request_worker)
-plans = cache.traces
+prompt_cache = PromptCache()
 app = FastAPI()
+app.include_router(dify.router(cache, prompt_cache))
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=['localhost','127.0.0.1'])
+default_session = None
+
+
+def get_session():
+    """Standalone browser page shares one connection-independent Session."""
+    global default_session
+    if default_session is None or default_session._closed:
+        wiki = Wiki('web-' + config.memory.profile) if config.memory.enabled else None
+        default_session = Session(cache, agent=Agent(wiki=wiki), prompt_cache=prompt_cache)
+    return default_session
 
 
 @app.get('/api/health')
 async def health():
     import os
-    from providers import dialog
-    return dict(pid=os.getpid(), model=dialog.MODEL if dialog.KEY else '本地指令')
+    return dict(pid=os.getpid(), model=dialog.MODEL if dialog.available() else '本地指令')
+
+
+@app.get('/api/status')
+async def status(response: Response, include_image: bool = False, include_robot: bool = False,
+                 include_plan: bool = False):
+    response.headers['Cache-Control'] = 'no-store'
+    return get_session().status_snapshot(include_image=include_image, include_robot=include_robot,
+                                         include_plan=include_plan)
+
+
+@app.post('/api/prepare')
+async def prepare_drawing(request: Request, response: Response,
+                          title: str = Query('我的画稿', min_length=1, max_length=80)):
+    check_origin(request)
+    png = await read_png(request)
+    return control_result(response, await get_session().prepare(png, title=title))
+
+
+@app.post('/api/start')
+async def start(payload: StartRequest, request: Request, response: Response):
+    return control(request, response, get_session(), payload)
+
+
+@app.post('/api/cancel')
+async def cancel(payload: CancelRequest, request: Request, response: Response):
+    return control(request, response, get_session(), payload)
+
+
+@app.post('/api/pause')
+async def pause(payload: PauseRequest, request: Request, response: Response):
+    return control(request, response, get_session(), payload)
+
+
+@app.post('/api/resume')
+async def resume(payload: ResumeRequest, request: Request, response: Response):
+    return control(request, response, get_session(), payload)
 
 
 @app.post('/api/plan')
 async def plan(request: Request, include_trace: bool = True):
     started = time.perf_counter()
-    if request.headers.get('content-type') != 'image/png':
-        raise HTTPException(415,'需要 image/png')
-    data = bytearray()
-    async for chunk in request.stream():
-        if len(data)+len(chunk)>10*1024**2:
-            raise HTTPException(413,'图片不能超过 10 MB')
-        data.extend(chunk)
+    data = await read_png(request)
     try:
         png = await asyncio.to_thread(prepare,data)
         key, status = await cache.get(png)
@@ -47,91 +96,140 @@ async def plan(request: Request, include_trace: bool = True):
         raise HTTPException(503,'推理失败，请重试。') from e
     result = dict(plan_id=key, cache=status, elapsed_ms=round((time.perf_counter()-started)*1000, 2))
     if include_trace:
-        result['trace'] = plans[key]
+        result['trace'] = cache.traces[key]
     return result
+
+
+# Keep preparations alive if their initiating client disconnects. The session,
+# not that connection, owns the drawing and publishes the resulting plan.
+_preparations = set()
 
 
 @app.websocket('/ws')
 async def websocket(ws: WebSocket):
-    if ws.headers.get('origin') not in (None,'http://'+ws.headers['host']):
+    host = ws.headers.get('host') or ''
+    if ws.headers.get('origin') not in (None,'http://'+host):
         return await ws.close()
     await ws.accept()
-    a = Agent()
-    queue = asyncio.Queue()
-    await ws.send_json(a.plan())
-
-    async def receive():
-        try:
-            while True:
-                await queue.put(await ws.receive_json())
-        except (WebSocketDisconnect,ValueError):
-            await queue.put(None)
-
-    async def respond(text):
-        answer = await a.talk(text)
-        if answer:
-            await queue.put(dict(type='_answer',text=answer,rev=a.rev))
-
-    reader = asyncio.create_task(receive())
-    pending = None
-    last = time.monotonic()
+    session = get_session()
+    queue = session.subscribe()
     try:
-        while True:
+        await ws.send_json(session.plan_event())
+
+        async def sender():
+            while True:
+                message = await queue.get()
+                if message is None:
+                    return
+                await ws.send_json(message)
+
+        async def prepare_image(payload, agent, revision):
             try:
-                msg = await asyncio.wait_for(queue.get(),.04 if a.sim.state=='drawing' else 2)
-            except TimeoutError:
-                msg = {}
-            if msg is None:
-                break
-            now = time.monotonic()
-            s = a.sim
-            start = s.index
-            events = s.advance(min(100,(now-last)*1000))
-            last = now
-            for event in events:
-                if event=='stroke_completed':
-                    start += 1
-                await ws.send_json(dict(type=event,stroke_id=start,**a.snapshot()))
-            if 'group_completed' in events:
-                line = ('画好啦！一共画了 %d 笔。'%s.index if s.state=='completed' else
-                        '这一步画好了，说“继续”开始下一步。' if s.teaching else
-                        s.strokes[s.index].get('text',''))
-                if line:
-                    await ws.send_json(dict(type='answer',text=line))
-            kind = msg.get('type')
-            answer = None
-            if kind in ('load','cmd','chat','interrupt') and pending:
-                pending.cancel()
-            if kind=='load':
-                key = msg.get('id')
-                if s.state in ('drawing','paused'):
-                    answer='请先取消当前绘画。'
-                elif key=='sample' or key in plans:
-                    if key=='sample':
-                        a = Agent()
-                    else:
-                        a.load(plans[key],'我的画稿')
-                    await ws.send_json(a.plan())
+                png = await asyncio.to_thread(payload.decode)
+                if session.agent is not agent or agent.rev != revision:
+                    result = dict(accepted=False, message='任务已更新，旧画稿已失效。')
                 else:
-                    answer='画稿已过期，请重新上传。'
-            elif kind=='cmd' and msg.get('action') in TOOLS:
-                answer = a.command(msg['action'])
-            elif kind=='chat':
-                pending = asyncio.create_task(respond(str(msg.get('text',''))[:500]))
-            elif kind=='_answer' and msg.get('rev')==a.rev:
-                answer = msg['text']
-            elif kind=='interrupt':
-                a.rev += 1
-            if answer:
-                await ws.send_json(dict(type='answer',text=answer))
-            if msg or events or s.state=='drawing':
-                await ws.send_json(dict(type='tick',**a.snapshot()))
-    except (WebSocketDisconnect,RuntimeError):
-        pass
+                    result = await session.prepare(png, title=payload.title)
+            except ValueError:
+                result = dict(accepted=False, message='需要有效的 PNG 图片。')
+            except Exception:
+                logging.exception('WebSocket preparation failed')
+                result = dict(accepted=False, message='画稿准备失败。')
+            # The original browser may have disconnected during inference.
+            if queue.full():
+                queue.get_nowait()
+            queue.put_nowait(dict(result, type='control_result', action='prepare'))
+
+        async def receiver():
+            preparing = None
+            while True:
+                msg = await ws.receive_json()
+                if not isinstance(msg, dict):
+                    continue
+                kind = msg.get('type')
+                if kind == 'status':
+                    try:
+                        options = StatusQuery.model_validate({k: v for k, v in msg.items() if k != 'type'})
+                    except ValueError:
+                        await queue.put(dict(type='error', text='无效状态查询参数'))
+                        continue
+                    await queue.put(dict(type='status', **session.status_snapshot(**options.model_dump())))
+                elif kind == 'prepare':
+                    try:
+                        payload = PrepareRequest.model_validate({k: v for k, v in msg.items() if k != 'type'})
+                    except ValueError:
+                        await queue.put(dict(type='control_result', action='prepare', accepted=False,
+                                             message='无效画稿参数。'))
+                        continue
+                    if preparing is not None and not preparing.done():
+                        await queue.put(dict(type='control_result', action='prepare', accepted=False,
+                                             message='正在准备画稿。'))
+                        continue
+                    preparing = asyncio.create_task(
+                        prepare_image(payload, session.agent, session.agent.rev))
+                    _preparations.add(preparing)
+                    preparing.add_done_callback(_preparations.discard)
+                elif kind == 'ink_trial':
+                    error = session.ink_trial.edit(msg)
+                    if error:
+                        await queue.put(dict(type='answer', text=error))
+                elif kind == 'load':
+                    session.cancel_pending()
+                    session.cancel_narration()
+                    session.agent.rev += 1
+                    session.load_key(msg.get('id'))
+                elif kind == 'cmd':
+                    action = msg.get('action')
+                    if (isinstance(action, str) and action in COMMANDS and
+                            ('task_id' in msg or 'checkpoint_id' in msg)):
+                        # Check the task before cancelling any activity in the live session.
+                        schema = COMMANDS[action]
+                        try:
+                            payload = schema.model_validate(
+                                {k: v for k, v in msg.items() if k not in ('type', 'action')})
+                        except ValueError:
+                            result = dict(accepted=False, message='无效控制参数。')
+                        else:
+                            result = payload.execute(session)
+                        await queue.put(dict(result, type='control_result', action=action))
+                        if not result['accepted']:
+                            await queue.put(dict(type='answer', text=result['message']))
+                    elif dialog.valid_action(action, session.agent.skill):
+                        session.cancel_pending()
+                        session.cancel_narration()
+                        session.agent.rev += 1
+                        session.command(action)
+                elif kind == 'chat':
+                    session.start_chat(str(msg.get('text',''))[:500])
+                elif kind == 'sketch':
+                    try:
+                        sketch = Sketch.model_validate(msg.get('image'))
+                    except ValueError:
+                        session.publish_answer('简笔画格式错误，请检查图形和画布范围。')
+                        session.publish_tick()
+                    else:
+                        session.accept_user_sketch(sketch, '画' + sketch.title)
+                elif kind == 'interrupt':
+                    session.interrupt()
+                    session.publish_tick()
+
+        tasks = [asyncio.create_task(sender()), asyncio.create_task(receiver())]
+        try:
+            done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
+            for task in done:
+                task.result()
+        except (WebSocketDisconnect, ValueError, RuntimeError, ConnectionError):
+            pass
+        finally:
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
     finally:
-        reader.cancel()
-        if pending:
-            pending.cancel()
+        session.unsubscribe(queue)
 
 
 app.mount('/',StaticFiles(directory=Path(__file__).parent/'web',html=True))

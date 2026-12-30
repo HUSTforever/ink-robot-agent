@@ -1,0 +1,1512 @@
+app:
+  name: 小墨 · 对话绘画全流程（本机）
+  description: 默认视觉绘画。对话、截图判断和运动执行由本机 Agent 协调，Dify 显示本轮送审图、模型决定及最近执行记录。
+  mode: advanced-chat
+  icon: 🖌️
+  icon_background: '#DBF3EC'
+  use_icon_as_answer_icon: false
+kind: app
+version: 0.7.0
+dependencies: []
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features:
+    file_upload:
+      enabled: false
+    opening_statement: 生成画稿后说“开始画”。上层模型会核对预期图与实时截图，决定下一笔、下一组、暂停或完成。说“画到哪了”查看送审画面和最近决策。
+    suggested_questions:
+    - 示例小猫
+    - 开始画
+    - 暂停
+    - 继续
+    - 画到哪了
+    retriever_resource:
+      enabled: false
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+  graph:
+    nodes:
+    - id: '1798530000000'
+      type: custom
+      position:
+        x: 0
+        y: 250
+      positionAbsolute:
+        x: 0
+        y: 250
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: start
+        title: 用户输入
+        desc: 可随时提问、暂停或继续。
+        selected: false
+        variables: []
+    - id: '1798530000001'
+      type: custom
+      position:
+        x: 310
+        y: 250
+      positionAbsolute:
+        x: 310
+        y: 250
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: http-request
+        title: 本地指令、技能与作品回忆
+        desc: 暂停和取消立即执行。规则、技能、作品查询和示例绕过模型。开启记忆后禁用共享提示词缓存。
+        selected: false
+        url: http://127.0.0.1:8765/api/dify/{{#sys.conversation_id#}}/{{#sys.workflow_run_id#}}/prepare
+        method: post
+        authorization:
+          type: no-auth
+          config: null
+        headers: Content-Type:text/plain
+        params: ''
+        variables: []
+        body:
+          type: raw-text
+          data:
+          - id: fe6999a2-d584-45dc-9c7c-1c11f99917f5
+            key: ''
+            type: text
+            value: '{{#sys.query#}}'
+        timeout:
+          connect: 5
+          read: 60
+          write: 15
+          max_connect_timeout: 5
+          max_read_timeout: 60
+          max_write_timeout: 15
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 100
+    - id: '1798530000002'
+      type: custom
+      position:
+        x: 620
+        y: 250
+      positionAbsolute:
+        x: 620
+        y: 250
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: if-else
+        title: 需要通用模型?
+        desc: /prepare 返回 llm 时走本地模型网关；其他 token 为本地快路径，绕过模型。
+        selected: false
+        cases:
+        - id: 'true'
+          case_id: 'true'
+          logical_operator: and
+          conditions:
+          - id: 3a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+            variable_selector:
+            - '1798530000001'
+            - body
+            varType: string
+            comparison_operator: is
+            value: llm
+    - id: '1798530000015'
+      type: custom
+      position:
+        x: 930
+        y: 100
+      positionAbsolute:
+        x: 930
+        y: 100
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: http-request
+        title: 对话模型 · 意图与记忆
+        desc: 仅在允许时读取当前档案。返回本轮回复或工具调用，不返回内部推理。
+        selected: false
+        url: http://127.0.0.1:8765/api/dify/{{#sys.conversation_id#}}/{{#sys.workflow_run_id#}}/llm
+        method: post
+        authorization:
+          type: no-auth
+          config: null
+        headers: Content-Type:text/plain
+        params: ''
+        variables: []
+        body:
+          type: raw-text
+          data:
+          - id: 1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
+            key: ''
+            type: text
+            value: '{{#sys.query#}}'
+        timeout:
+          connect: 5
+          read: 60
+          write: 15
+          max_connect_timeout: 5
+          max_read_timeout: 60
+          max_write_timeout: 15
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 100
+    - id: '1798530000023'
+      type: custom
+      position:
+        x: 1240
+        y: 250
+      positionAbsolute:
+        x: 1240
+        y: 250
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: variable-aggregator
+        title: 汇合模型输出与快路径回执
+        desc: 走模型时取 /llm 响应文本；走快路径时 /llm 未执行，取 /prepare 返回的 token。同一 /decision 节点据此校验模型输出或确认快路径。
+        selected: false
+        output_type: string
+        variables:
+        - - '1798530000015'
+          - body
+        - - '1798530000001'
+          - body
+        advanced_settings:
+          group_enabled: false
+          groups: []
+    - id: '1798530000016'
+      type: custom
+      position:
+        x: 1550
+        y: 250
+      positionAbsolute:
+        x: 1550
+        y: 250
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: http-request
+        title: 校验意图与工具白名单
+        desc: 校验模型输出或确认快路径 token，执行动作白名单、技能边界与画稿范围校验；返回 sketch/control/progress/chat，无效模型输出兜底 chat。
+        selected: false
+        url: http://127.0.0.1:8765/api/dify/{{#sys.conversation_id#}}/{{#sys.workflow_run_id#}}/decision
+        method: post
+        authorization:
+          type: no-auth
+          config: null
+        headers: Content-Type:application/json
+        params: ''
+        variables: []
+        body:
+          type: raw-text
+          data:
+          - id: df8f7ec6-aa4c-4e78-ae58-7efc3c317d13
+            key: ''
+            type: text
+            value: '{{#1798530000023.output#}}'
+        timeout:
+          connect: 5
+          read: 60
+          write: 15
+          max_connect_timeout: 5
+          max_read_timeout: 60
+          max_write_timeout: 15
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 100
+    - id: '1798530000020'
+      type: custom
+      position:
+        x: 1860
+        y: 250
+      positionAbsolute:
+        x: 1860
+        y: 250
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: http-request
+        title: 显示技能与工具调用
+        desc: 显示本轮调用的工具或技能；技能正文与专属工具仅在 use_skill 启用时按需加载。
+        selected: false
+        url: http://127.0.0.1:8765/api/dify/{{#sys.conversation_id#}}/{{#sys.workflow_run_id#}}/call
+        method: post
+        authorization:
+          type: no-auth
+          config: null
+        headers: ''
+        params: ''
+        variables: []
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 5
+          read: 60
+          write: 15
+          max_connect_timeout: 5
+          max_read_timeout: 60
+          max_write_timeout: 15
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 100
+    - id: '1798530000021'
+      type: custom
+      position:
+        x: 2170
+        y: 220
+      positionAbsolute:
+        x: 2170
+        y: 220
+      width: 244
+      height: 280
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: if-else
+        title: 按意图执行分支
+        desc: 模型生成画稿、视觉绘画控制、进度复核、作品回忆和普通对话。
+        selected: false
+        cases:
+        - id: 'true'
+          case_id: 'true'
+          logical_operator: and
+          conditions:
+          - id: 4b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e
+            variable_selector:
+            - '1798530000016'
+            - body
+            varType: string
+            comparison_operator: is
+            value: sketch
+        - id: 8f3c2a14-5d6e-4b7a-9c1f-2a3b4c5d6e7f
+          case_id: 8f3c2a14-5d6e-4b7a-9c1f-2a3b4c5d6e7f
+          logical_operator: and
+          conditions:
+          - id: 5c3d4e5f-6a7b-4c8d-8e9f-1a2b3c4d5e6f
+            variable_selector:
+            - '1798530000016'
+            - body
+            varType: string
+            comparison_operator: is
+            value: control
+        - id: 7e2b1c03-4c5d-4a69-8b0e-1f2a3b4c5d6e
+          case_id: 7e2b1c03-4c5d-4a69-8b0e-1f2a3b4c5d6e
+          logical_operator: and
+          conditions:
+          - id: 6d4e5f6a-7b8c-4d9e-9f0a-2b3c4d5e6f7a
+            variable_selector:
+            - '1798530000016'
+            - body
+            varType: string
+            comparison_operator: is
+            value: progress
+        - id: 6d1a0b92-3b4c-4958-7a0d-0e1f2a3b4c5d
+          case_id: 6d1a0b92-3b4c-4958-7a0d-0e1f2a3b4c5d
+          logical_operator: and
+          conditions:
+          - id: 7e5f6a7b-8c9d-4e0f-8a1b-3c4d5e6f7a8b
+            variable_selector:
+            - '1798530000016'
+            - body
+            varType: string
+            comparison_operator: is
+            value: chat
+        - id: cb4b21ed-1b56-46ae-a760-bb3b6dff57ec
+          case_id: cb4b21ed-1b56-46ae-a760-bb3b6dff57ec
+          logical_operator: and
+          conditions:
+          - id: f78512b9-4c1e-4706-819c-d7f1a51c5fbc
+            variable_selector:
+            - '1798530000016'
+            - body
+            varType: string
+            comparison_operator: is
+            value: memory
+    - id: '1798530000003'
+      type: custom
+      position:
+        x: 2500
+        y: 0
+      positionAbsolute:
+        x: 2500
+        y: 0
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: http-request
+        title: 图形转为白底黑线 PNG
+        desc: 按图形描述生成 360 × 360 白底黑线图。文件不含笔顺。
+        selected: false
+        url: http://127.0.0.1:8765/api/dify/{{#sys.conversation_id#}}/{{#sys.workflow_run_id#}}/image
+        method: post
+        authorization:
+          type: no-auth
+          config: null
+        headers: ''
+        params: ''
+        variables: []
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 5
+          read: 60
+          write: 15
+          max_connect_timeout: 5
+          max_read_timeout: 60
+          max_write_timeout: 15
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 100
+    - id: '1798530000018'
+      type: custom
+      position:
+        x: 2810
+        y: 0
+      positionAbsolute:
+        x: 2810
+        y: 0
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: http-request
+        title: 读取画稿介绍与过渡语
+        desc: 读取本轮画稿的介绍与过渡语（规划前展示）。
+        selected: false
+        url: http://127.0.0.1:8765/api/dify/{{#sys.conversation_id#}}/{{#sys.workflow_run_id#}}/intro
+        method: post
+        authorization:
+          type: no-auth
+          config: null
+        headers: ''
+        params: ''
+        variables: []
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 5
+          read: 60
+          write: 15
+          max_connect_timeout: 5
+          max_read_timeout: 60
+          max_write_timeout: 15
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 100
+    - id: '1798530000019'
+      type: custom
+      position:
+        x: 3120
+        y: 0
+      positionAbsolute:
+        x: 3120
+        y: 0
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: answer
+        title: 展示目标图并回应用户
+        desc: ''
+        selected: false
+        answer: '{{#1798530000020.body#}}
+
+
+          {{#1798530000018.body#}}
+
+
+          {{#1798530000003.files#}}
+
+
+          '
+        variables: []
+    - id: '1798530000005'
+      type: custom
+      position:
+        x: 3430
+        y: 0
+      positionAbsolute:
+        x: 3430
+        y: 0
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: http-request
+        title: InkSteps 12 · 本轮画稿规划
+        desc: 直接读取本轮本地画稿。仅返回 plan_id 或错误标识。
+        selected: false
+        url: http://127.0.0.1:8765/api/dify/{{#sys.conversation_id#}}/{{#sys.workflow_run_id#}}/plan
+        method: post
+        authorization:
+          type: no-auth
+          config: null
+        headers: ''
+        params: ''
+        variables: []
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 5
+          read: 165
+          write: 15
+          max_connect_timeout: 5
+          max_read_timeout: 165
+          max_write_timeout: 15
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 100
+    - id: '1798530000006'
+      type: custom
+      position:
+        x: 3740
+        y: 0
+      positionAbsolute:
+        x: 3740
+        y: 0
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: http-request
+        title: 虚拟机器人装载轨迹
+        desc: 校验计划和轨迹，装载虚拟画板，等待开始指令。
+        selected: false
+        url: http://127.0.0.1:8765/api/dify/{{#sys.conversation_id#}}/{{#sys.workflow_run_id#}}/load?with_link=true
+        method: post
+        authorization:
+          type: no-auth
+          config: null
+        headers: Content-Type:application/json
+        params: ''
+        variables: []
+        body:
+          type: raw-text
+          data:
+          - id: c29033b4-d6c6-4180-962e-b0db359d3b5f
+            key: ''
+            type: text
+            value: '{{#1798530000005.body#}}'
+        timeout:
+          connect: 5
+          read: 60
+          write: 15
+          max_connect_timeout: 5
+          max_read_timeout: 60
+          max_write_timeout: 15
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 100
+    - id: '1798530000007'
+      type: custom
+      position:
+        x: 4050
+        y: 0
+      positionAbsolute:
+        x: 4050
+        y: 0
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: answer
+        title: 告知笔数并给出实时画板
+        desc: ''
+        selected: false
+        answer: '{{#1798530000006.body#}}'
+        variables: []
+    - id: '1798530000008'
+      type: custom
+      position:
+        x: 2500
+        y: 290
+      positionAbsolute:
+        x: 2500
+        y: 290
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: http-request
+        title: 启动视觉绘画 / 暂停 / 续画
+        desc: 开始和续画先停笔送审。暂停在入口抢占，取消使旧决策失效。
+        selected: false
+        url: http://127.0.0.1:8765/api/dify/{{#sys.conversation_id#}}/{{#sys.workflow_run_id#}}/control
+        method: post
+        authorization:
+          type: no-auth
+          config: null
+        headers: ''
+        params: ''
+        variables: []
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 5
+          read: 60
+          write: 15
+          max_connect_timeout: 5
+          max_read_timeout: 60
+          max_write_timeout: 15
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 100
+    - id: '1798530000009'
+      type: custom
+      position:
+        x: 3740
+        y: 305
+      positionAbsolute:
+        x: 3740
+        y: 305
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: http-request
+        title: 虚拟机械臂 · 当前执行进度
+        desc: 由 Session 按上层模型决策逐笔或逐组执行。末笔核对通过后才完成和归档。
+        selected: false
+        url: http://127.0.0.1:8765/api/dify/{{#sys.conversation_id#}}/{{#sys.workflow_run_id#}}/progress
+        method: post
+        authorization:
+          type: no-auth
+          config: null
+        headers: ''
+        params: ''
+        variables: []
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 5
+          read: 60
+          write: 15
+          max_connect_timeout: 5
+          max_read_timeout: 60
+          max_write_timeout: 15
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 100
+    - id: '1798530000010'
+      type: custom
+      position:
+        x: 4050
+        y: 305
+      positionAbsolute:
+        x: 4050
+        y: 305
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: answer
+        title: 展示送审截图、决策与画板
+        desc: ''
+        selected: false
+        answer: '{{#1798530000020.body#}}
+
+
+          {{#1798530000008.body#}}
+
+
+          {{#1798530000009.body#}}
+
+
+          {{#1798530000027.body#}}
+
+
+          {{#1798530000026.files#}}
+
+
+          {{#1798530000028.body#}}
+
+
+          [查看实时画板](http://127.0.0.1:8765/?dify={{#sys.conversation_id#}})'
+        variables: []
+    - id: '1798530000011'
+      type: custom
+      position:
+        x: 2500
+        y: 580
+      positionAbsolute:
+        x: 2500
+        y: 580
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: http-request
+        title: 读取实时进度与暂停原因
+        desc: 按会话读取真实执行数据，区分刚完成和下一部件。
+        selected: false
+        url: http://127.0.0.1:8765/api/dify/{{#sys.conversation_id#}}/{{#sys.workflow_run_id#}}/progress
+        method: post
+        authorization:
+          type: no-auth
+          config: null
+        headers: ''
+        params: ''
+        variables: []
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 5
+          read: 60
+          write: 15
+          max_connect_timeout: 5
+          max_read_timeout: 60
+          max_write_timeout: 15
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 100
+    - id: '1798530000012'
+      type: custom
+      position:
+        x: 3740
+        y: 635
+      positionAbsolute:
+        x: 3740
+        y: 635
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: answer
+        title: 回看最近截图与执行记录
+        desc: ''
+        selected: false
+        answer: '{{#1798530000020.body#}}
+
+
+          {{#1798530000011.body#}}
+
+
+          {{#1798530000030.body#}}
+
+
+          {{#1798530000029.files#}}
+
+
+          {{#1798530000031.body#}}
+
+
+          [查看实时画板](http://127.0.0.1:8765/?dify={{#sys.conversation_id#}})'
+        variables: []
+    - id: '1798530000022'
+      type: custom
+      position:
+        x: 2500
+        y: 1050
+      positionAbsolute:
+        x: 2500
+        y: 1050
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: http-request
+        title: 读取模型回复
+        desc: 读取 /decision 中 chat 分支的文字回复（纯对话或无效模型输出的可读提示）。
+        selected: false
+        url: http://127.0.0.1:8765/api/dify/{{#sys.conversation_id#}}/{{#sys.workflow_run_id#}}/reply
+        method: post
+        authorization:
+          type: no-auth
+          config: null
+        headers: ''
+        params: ''
+        variables: []
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 5
+          read: 60
+          write: 15
+          max_connect_timeout: 5
+          max_read_timeout: 60
+          max_write_timeout: 15
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 100
+    - id: '1798530000013'
+      type: custom
+      position:
+        x: 2810
+        y: 1050
+      positionAbsolute:
+        x: 2810
+        y: 1050
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: answer
+        title: 小墨与用户交流
+        desc: ''
+        selected: false
+        answer: '{{#1798530000020.body#}}
+
+
+          {{#1798530000022.body#}}
+
+          '
+        variables: []
+    - id: '1798530000024'
+      type: custom
+      position:
+        x: 2500
+        y: 1300
+      positionAbsolute:
+        x: 2500
+        y: 1300
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: http-request
+        title: 读取本会话已完成作品
+        desc: 只查本地目录，返回最近完成的作品标题。
+        selected: false
+        url: http://127.0.0.1:8765/api/dify/{{#sys.conversation_id#}}/{{#sys.workflow_run_id#}}/memory
+        method: post
+        authorization:
+          type: no-auth
+          config: null
+        headers: ''
+        params: ''
+        variables: []
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 5
+          read: 60
+          write: 15
+          max_connect_timeout: 5
+          max_read_timeout: 60
+          max_write_timeout: 15
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 100
+    - id: '1798530000025'
+      type: custom
+      position:
+        x: 2810
+        y: 1300
+      positionAbsolute:
+        x: 2810
+        y: 1300
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: answer
+        title: 回答上次画了什么
+        desc: ''
+        selected: false
+        answer: '{{#1798530000024.body#}}'
+        variables: []
+    - id: '1798530000026'
+      type: custom
+      position:
+        x: 2810
+        y: 305
+      positionAbsolute:
+        x: 2810
+        y: 305
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: http-request
+        title: 读取送审截图 · 预期与实际
+        desc: 并排显示当前核对点实际送给上层模型的两张图，不包含网页底稿或光标。
+        selected: false
+        url: http://127.0.0.1:8765/api/dify/{{#sys.conversation_id#}}/{{#sys.workflow_run_id#}}/capture
+        method: post
+        authorization:
+          type: no-auth
+          config: null
+        headers: ''
+        params: ''
+        variables: []
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 5
+          read: 60
+          write: 15
+          max_connect_timeout: 5
+          max_read_timeout: 60
+          max_write_timeout: 15
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 100
+    - id: '1798530000027'
+      type: custom
+      position:
+        x: 3120
+        y: 305
+      positionAbsolute:
+        x: 3120
+        y: 305
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: http-request
+        title: 上层视觉模型 · 获取核对结论
+        desc: 复用同一核对点的模型请求。模型决定画一笔、画到组末、暂停或完成，超时返回核对中。
+        selected: false
+        url: http://127.0.0.1:8765/api/dify/{{#sys.conversation_id#}}/{{#sys.workflow_run_id#}}/verdict
+        method: post
+        authorization:
+          type: no-auth
+          config: null
+        headers: ''
+        params: ''
+        variables: []
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 5
+          read: 60
+          write: 15
+          max_connect_timeout: 5
+          max_read_timeout: 60
+          max_write_timeout: 15
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 100
+    - id: '1798530000028'
+      type: custom
+      position:
+        x: 3430
+        y: 305
+      positionAbsolute:
+        x: 3430
+        y: 305
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: http-request
+        title: 回看循环 · 绘制 → 截图 → 复核
+        desc: 后台 Session 每次执行后重新截图送审。这里展示最近六次决策，查询不会推进画笔。
+        selected: false
+        url: http://127.0.0.1:8765/api/dify/{{#sys.conversation_id#}}/{{#sys.workflow_run_id#}}/timeline
+        method: post
+        authorization:
+          type: no-auth
+          config: null
+        headers: ''
+        params: ''
+        variables: []
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 5
+          read: 60
+          write: 15
+          max_connect_timeout: 5
+          max_read_timeout: 60
+          max_write_timeout: 15
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 100
+    - id: '1798530000029'
+      type: custom
+      position:
+        x: 2810
+        y: 635
+      positionAbsolute:
+        x: 2810
+        y: 635
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: http-request
+        title: 读取送审截图 · 预期与实际
+        desc: 并排显示当前核对点实际送给上层模型的两张图，不包含网页底稿或光标。
+        selected: false
+        url: http://127.0.0.1:8765/api/dify/{{#sys.conversation_id#}}/{{#sys.workflow_run_id#}}/capture
+        method: post
+        authorization:
+          type: no-auth
+          config: null
+        headers: ''
+        params: ''
+        variables: []
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 5
+          read: 60
+          write: 15
+          max_connect_timeout: 5
+          max_read_timeout: 60
+          max_write_timeout: 15
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 100
+    - id: '1798530000030'
+      type: custom
+      position:
+        x: 3120
+        y: 635
+      positionAbsolute:
+        x: 3120
+        y: 635
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: http-request
+        title: 上层视觉模型 · 获取核对结论
+        desc: 复用同一核对点的模型请求。模型决定画一笔、画到组末、暂停或完成，超时返回核对中。
+        selected: false
+        url: http://127.0.0.1:8765/api/dify/{{#sys.conversation_id#}}/{{#sys.workflow_run_id#}}/verdict
+        method: post
+        authorization:
+          type: no-auth
+          config: null
+        headers: ''
+        params: ''
+        variables: []
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 5
+          read: 60
+          write: 15
+          max_connect_timeout: 5
+          max_read_timeout: 60
+          max_write_timeout: 15
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 100
+    - id: '1798530000031'
+      type: custom
+      position:
+        x: 3430
+        y: 635
+      positionAbsolute:
+        x: 3430
+        y: 635
+      width: 244
+      height: 142
+      sourcePosition: right
+      targetPosition: left
+      selected: false
+      data:
+        type: http-request
+        title: 回看循环 · 绘制 → 截图 → 复核
+        desc: 后台 Session 每次执行后重新截图送审。这里展示最近六次决策，查询不会推进画笔。
+        selected: false
+        url: http://127.0.0.1:8765/api/dify/{{#sys.conversation_id#}}/{{#sys.workflow_run_id#}}/timeline
+        method: post
+        authorization:
+          type: no-auth
+          config: null
+        headers: ''
+        params: ''
+        variables: []
+        body:
+          type: none
+          data: []
+        timeout:
+          connect: 5
+          read: 60
+          write: 15
+          max_connect_timeout: 5
+          max_read_timeout: 60
+          max_write_timeout: 15
+        ssl_verify: true
+        retry_config:
+          retry_enabled: false
+          max_retries: 0
+          retry_interval: 100
+    edges:
+    - id: 1798530000000-source-1798530000001-target
+      type: custom
+      source: '1798530000000'
+      target: '1798530000001'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: start
+        targetType: http-request
+    - id: 1798530000001-source-1798530000002-target
+      type: custom
+      source: '1798530000001'
+      target: '1798530000002'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: if-else
+    - id: 1798530000002-true-1798530000015-target
+      type: custom
+      source: '1798530000002'
+      target: '1798530000015'
+      sourceHandle: 'true'
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: http-request
+    - id: 1798530000015-source-1798530000023-target
+      type: custom
+      source: '1798530000015'
+      target: '1798530000023'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: variable-aggregator
+    - id: 1798530000002-false-1798530000023-target
+      type: custom
+      source: '1798530000002'
+      target: '1798530000023'
+      sourceHandle: 'false'
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: variable-aggregator
+    - id: 1798530000023-source-1798530000016-target
+      type: custom
+      source: '1798530000023'
+      target: '1798530000016'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: variable-aggregator
+        targetType: http-request
+    - id: 1798530000016-source-1798530000020-target
+      type: custom
+      source: '1798530000016'
+      target: '1798530000020'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: http-request
+    - id: 1798530000020-source-1798530000021-target
+      type: custom
+      source: '1798530000020'
+      target: '1798530000021'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: if-else
+    - id: 1798530000021-true-1798530000003-target
+      type: custom
+      source: '1798530000021'
+      target: '1798530000003'
+      sourceHandle: 'true'
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: http-request
+    - id: 1798530000003-source-1798530000018-target
+      type: custom
+      source: '1798530000003'
+      target: '1798530000018'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: http-request
+    - id: 1798530000018-source-1798530000019-target
+      type: custom
+      source: '1798530000018'
+      target: '1798530000019'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: answer
+    - id: 1798530000019-source-1798530000005-target
+      type: custom
+      source: '1798530000019'
+      target: '1798530000005'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: answer
+        targetType: http-request
+    - id: 1798530000005-source-1798530000006-target
+      type: custom
+      source: '1798530000005'
+      target: '1798530000006'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: http-request
+    - id: 1798530000006-source-1798530000007-target
+      type: custom
+      source: '1798530000006'
+      target: '1798530000007'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: answer
+    - id: 1798530000021-8f3c2a14-5d6e-4b7a-9c1f-2a3b4c5d6e7f-1798530000008-target
+      type: custom
+      source: '1798530000021'
+      target: '1798530000008'
+      sourceHandle: 8f3c2a14-5d6e-4b7a-9c1f-2a3b4c5d6e7f
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: http-request
+    - id: 1798530000009-source-1798530000010-target
+      type: custom
+      source: '1798530000009'
+      target: '1798530000010'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: answer
+    - id: 1798530000021-7e2b1c03-4c5d-4a69-8b0e-1f2a3b4c5d6e-1798530000011-target
+      type: custom
+      source: '1798530000021'
+      target: '1798530000011'
+      sourceHandle: 7e2b1c03-4c5d-4a69-8b0e-1f2a3b4c5d6e
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: http-request
+    - id: 1798530000021-6d1a0b92-3b4c-4958-7a0d-0e1f2a3b4c5d-1798530000022-target
+      type: custom
+      source: '1798530000021'
+      target: '1798530000022'
+      sourceHandle: 6d1a0b92-3b4c-4958-7a0d-0e1f2a3b4c5d
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: http-request
+    - id: 1798530000022-source-1798530000013-target
+      type: custom
+      source: '1798530000022'
+      target: '1798530000013'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: answer
+    - id: 1798530000021-false-1798530000022-target
+      type: custom
+      source: '1798530000021'
+      target: '1798530000022'
+      sourceHandle: 'false'
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: http-request
+    - id: 1798530000021-cb4b21ed-1b56-46ae-a760-bb3b6dff57ec-1798530000024
+      type: custom
+      source: '1798530000021'
+      target: '1798530000024'
+      sourceHandle: cb4b21ed-1b56-46ae-a760-bb3b6dff57ec
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: http-request
+    - id: 1798530000024-source-1798530000025
+      type: custom
+      source: '1798530000024'
+      target: '1798530000025'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: answer
+    - id: 1798530000008-source-1798530000026-target
+      type: custom
+      source: '1798530000008'
+      target: '1798530000026'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: http-request
+    - id: 1798530000026-source-1798530000027-target
+      type: custom
+      source: '1798530000026'
+      target: '1798530000027'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: http-request
+    - id: 1798530000027-source-1798530000028-target
+      type: custom
+      source: '1798530000027'
+      target: '1798530000028'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: http-request
+    - id: 1798530000028-source-1798530000009-target
+      type: custom
+      source: '1798530000028'
+      target: '1798530000009'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: http-request
+    - id: 1798530000011-source-1798530000029-target
+      type: custom
+      source: '1798530000011'
+      target: '1798530000029'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: http-request
+    - id: 1798530000029-source-1798530000030-target
+      type: custom
+      source: '1798530000029'
+      target: '1798530000030'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: http-request
+    - id: 1798530000030-source-1798530000031-target
+      type: custom
+      source: '1798530000030'
+      target: '1798530000031'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: http-request
+    - id: 1798530000031-source-1798530000012-target
+      type: custom
+      source: '1798530000031'
+      target: '1798530000012'
+      sourceHandle: source
+      targetHandle: target
+      zIndex: 0
+      data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: answer
+    viewport:
+      x: 40
+      y: 120
+      zoom: 0.3

@@ -94,7 +94,9 @@ workflow:
         code: "import json\ndef main(event,text,context):\n    try:\n        c=json.loads(context or \"{}\")\n        if not\
           \ isinstance(c,dict): raise ValueError()\n    except ValueError:\n        c={}\n        event=\"error\"\n    s=(text\
           \ or \"\").strip().rstrip(\"！。？!?\")\n    actions={\"开始画\":\"start\",\"开始\":\"start\",\"暂停\":\"pause\",\"等一下\":\"\
-          pause\",\"继续\":\"resume\",\"取消\":\"cancel\",\"快一点\":\"faster\",\"慢一点\":\"slower\",\"教学模式\":\"teach\",\"自动模式\":\"\
+          pause\",\"继续\":\"resume\",\"取消\":\"cancel\",\"快一点\":\"faster\",\"慢一点\":\"slower\",\"教学模式\":\"teach\",\"画第一步\":\"\
+          step\",\"全部画完\":\"\
+          finish\",\"自动模式\":\"\
           auto\",\"画到哪了\":\"status\"}\n    route={\"image_ready\":\"plan\",\"plan_ready\":\"load\",\"stroke_completed\":\"\
           feedback\",\"group_completed\":\"feedback\",\"drawing_completed\":\"feedback\"}.get(event,\"error\")\n    if event==\"\
           user\":\n        route=\"control\" if s in actions else \"dialog\"\n    d=dict(event=event,text=s,task_id=c.get(\"\
@@ -212,9 +214,8 @@ workflow:
         desc: 开放问题转发给本地 Agent / DeepSeek。
         selected: false
         code_language: python3
-        code: "import json\ndef main(result):\n    d=json.loads(result)\n    c=d[\"state\"]\n    d[\"request\"]={\"type\"\
-          :\"chat\",\"text\":d[\"text\"]}\n    d[\"drawing\"]=d[\"text\"].startswith((\"画一\",\"我想画\",\"帮我画\",\"请画\"))\n  \
-          \  return {\"result\":json.dumps(d,ensure_ascii=False)}"
+        code: "import json\ndef main(result):\n    d=json.loads(result)\n    d[\"request\"]={\"type\":\"chat\",\"text\":d[\"\
+          text\"]}\n    return {\"result\":json.dumps(d,ensure_ascii=False)}"
         variables:
         - variable: result
           value_selector:
@@ -239,13 +240,12 @@ workflow:
       selected: false
       data:
         type: code
-        title: 选择画稿来源
-        desc: 示例或用户 PNG。素材检索与生图预留。
+        title: 上层模型生成简笔画
+        desc: 本地 Agent 将目标图转成 PNG，交给 InkSteps。
         selected: false
         code_language: python3
-        code: "import json\ndef main(result):\n    d=json.loads(result)\n    c=d[\"state\"]\n    if d[\"drawing\"]:\n    \
-          \    d[\"hint\"]=\"请上传对应的白底黑线 PNG，或选择圆窗小屋示例。\"\n        d[\"next_event\"]=\"image_ready\"\n    return {\"result\"\
-          :json.dumps(d,ensure_ascii=False)}"
+        code: "import json\ndef main(result):\n    d=json.loads(result)\n    d[\"transport\"]=\"/ws\"\n    d[\"await_ack\"\
+          ]=True\n    d[\"feedback\"]=[\"answer\",\"tick\",\"plan\"]\n    return {\"result\":json.dumps(d,ensure_ascii=False)}"
         variables:
         - variable: result
           value_selector:
@@ -270,7 +270,7 @@ workflow:
       selected: false
       data:
         type: end
-        title: 返回对话请求或选图提示
+        title: 等待回复或 InkSteps 计划
         desc: ''
         selected: false
         outputs:

@@ -17,7 +17,17 @@ async def main():
                     m = json.loads(await ws.recv())
                     if m['type']==kind and all(m.get(k)==v for k,v in fields.items()):
                         return m
-        assert len((await until('plan'))['strokes'])==20
+        initial = await until('plan')
+        assert len(initial['strokes'])==20
+        # 独立网页共享同一个默认 Session，先取消/重载示例画稿以便重复运行本脚本。
+        await send(type='cmd', action='cancel')
+        await send(type='load', id='sample')
+        async with asyncio.timeout(15):
+            while True:
+                plan = json.loads(await ws.recv())
+                if plan['type']=='plan' and plan['task_id'] != initial['task_id']:
+                    break
+        assert len(plan['strokes'])==20 and plan['state']=='ready', plan['state']
         async with httpx.AsyncClient(timeout=160,trust_env=False) as client:
             url='http://127.0.0.1:8765/api/plan'
             headers={'content-type':'image/png'}
@@ -46,7 +56,7 @@ async def main():
         await send(type='chat',text='继续')
         ids=[]
         groups=[]
-        async with asyncio.timeout(15):
+        async with asyncio.timeout(150):
             async for line in ws:
                 msg=json.loads(line)
                 if msg['type']=='stroke_completed':ids.append(msg['stroke_id'])

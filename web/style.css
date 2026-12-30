@@ -13,7 +13,7 @@ h1,h2{font-size:20px;margin:0 auto 0 0}h2{font-size:18px}
 button,label:not(.guide){cursor:pointer;font:inherit;font-size:14px;padding:9px 14px;background:white;border-radius:12px;border:1px solid var(--edge);color:var(--ink);white-space:nowrap}
 button:hover,label:not(.guide):hover{background:#eef6f2}
 button:disabled{opacity:.45;cursor:default}
-#loading{color:#a34721;margin:8px 0}
+#activity,#loading{color:#a34721;margin:8px 0}
 .paper{height:clamp(320px,54vh,570px);display:grid;place-items:center;border:1px solid var(--edge);border-radius:16px;position:relative;background:radial-gradient(#dfe4db .8px,transparent 1px) 0 0/17px 17px,#fcfcf8;margin-top:18px}
 canvas{position:absolute;width:100%;height:100%;object-fit:contain}
 #badge,.guide{position:absolute;left:12px;top:12px;z-index:1}
@@ -22,14 +22,17 @@ input,progress{accent-color:var(--teal)}
 .progress{margin:19px 0;font-size:14px}
 progress{flex:1;min-width:30px;height:9px}
 #play,form button,#mic.active{background:var(--teal);color:white;border:0}
-#play{padding:12px 25px;font-weight:bold}
+#play{padding:12px 18px;font-weight:bold}
+.controls{flex-wrap:wrap}
+#review{background:#eef6f2;color:var(--teal);border-radius:12px;padding:12px 15px;margin-top:14px;font-size:14px}
+#observation{margin-top:4px;color:#506966;line-height:1.6}
 #cancel{margin-right:auto}
 .talk{display:flex;flex-direction:column;min-height:0}
 .talk i{background:#ffe6c7;color:#bb5622;border-radius:50%}
 #log{flex:1;height:0;flex-basis:0;overflow:auto;border-top:1px solid var(--edge);margin:18px 0;padding-top:20px;scrollbar-width:thin}
 p{width:fit-content;max-width:90%;line-height:1.8;background:#f3f5f2;padding:11px 15px;border-radius:4px 16px 16px;margin:0 0 14px;overflow-wrap:anywhere}
 p.me{margin-left:auto;color:white;background:var(--teal);border-radius:16px 4px 16px 16px}
-.chips button{font-size:13px;color:var(--teal);padding:6px 10px;border-radius:24px}
+.chips{flex-wrap:wrap}.chips button{font-size:13px;color:var(--teal);padding:6px 10px;border-radius:24px}
 form{border:1px solid #cad7d0;padding:6px;border-radius:16px;margin:14px 0}
 form input{flex:1;min-width:0;border:0;font:inherit;padding:8px;outline-color:var(--teal)}
 form button{font-size:20px;padding:6px 15px}
@@ -37,3 +40,12 @@ form button{font-size:20px;padding:6px 15px}
 footer{padding:18px 0 28px;text-align:center}
 @media(max-width:860px){main{grid-template-columns:1fr}.talk{height:480px}section{padding:16px}header small{display:none}}
 @media(max-width:510px){.row{gap:5px;flex-wrap:wrap}button,label:not(.guide),#play{padding:8px;font-size:13px}.paper{height:340px}h1{font-size:17px}header{height:70px}}
+.viewer .controls,.viewer .chips,.viewer form,.viewer #mic,.viewer #status,.viewer #sample,.viewer .board .row>label{display:none}
+#trial{margin-top:14px;padding:12px;border-radius:14px;background:#fff6ea}
+#trial .row{flex-wrap:wrap;gap:6px}
+#trial button{font-size:13px;padding:7px 11px}
+#pen[aria-pressed=true]{background:#a34721;color:white;border-color:#a34721}
+#finding{margin-top:7px;font-size:13px;color:#81421f}
+#marks{margin-left:auto}
+canvas.marking{touch-action:none;cursor:crosshair}
+.paper #preview{pointer-events:none}

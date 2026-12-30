@@ -6,12 +6,18 @@ from pathlib import Path
 
 from PIL import Image
 from settings import config
+from robot_tools.aio import timeout as aio_timeout
 
 ROOT = Path(__file__).resolve().parents[3] / 'ink-steps/版本/看图落笔12'
 
 
 def sample():
     return json.loads((ROOT/'results/blind/69880a4f306d.json').read_text())['trace']
+
+
+def sample_png():
+    path = ROOT/'blind/69880a4f306d.png'
+    return path.read_bytes() if path.is_file() else None
 
 
 def prepare(data):
@@ -77,7 +83,7 @@ class Engine:
     async def run(self, data):
         async with self.lock:
             try:
-                async with asyncio.timeout(config.inksteps.timeout):
+                async with aio_timeout(config.inksteps.timeout):
                     await self.start()
                     self.proc.stdin.write(len(data).to_bytes(4,'big') + data)
                     await self.proc.stdin.drain()
@@ -91,6 +97,8 @@ class Engine:
 
     async def close(self):
         if self.proc and self.proc.returncode is None:
+            # Close the pipe so a surviving sandbox child also sees EOF.
+            self.proc.stdin.close()
             self.proc.kill()
             await self.proc.wait()
         self.proc = None
@@ -98,7 +106,7 @@ class Engine:
 
 async def request_worker(data=b''):
     from settings import SOCKET
-    async with asyncio.timeout(config.inksteps.timeout+10 if data else 2):
+    async with aio_timeout(config.inksteps.timeout+10 if data else 2):
         reader, writer = await asyncio.open_unix_connection(SOCKET)
         try:
             writer.write(len(data).to_bytes(4,'big') + data)

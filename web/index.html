@@ -7,11 +7,15 @@
 <main>
 <section class="board">
 <div class="row"><h1 id="title">圆窗小屋</h1><button id="sample">示例画稿</button><label>＋ 上传 PNG<input hidden id="file" type="file" accept="image/png"></label></div>
+<div id="activity" role="status"></div>
 <div id="loading" role="status"></div>
 <div class="paper">
 <span id="badge">待开始</span><canvas width="1080" height="1080" aria-label="逐笔绘画预览"></canvas>
 <label class="guide"><input type="checkbox" id="ghost" checked> 显示底稿</label>
 </div>
+<div id="trial" hidden>
+<div class="row"><button id="pen" aria-pressed="false">手动添笔</button><button id="inspect">核对画板</button><button id="erase">清除添笔</button><small id="marks"></small></div>
+<div id="finding" role="status"></div></div>
 <div class="row progress"><strong id="part"></strong><progress value="0" max="20"></progress><span id="count"></span></div>
 <div class="row controls">
 <button id="play">▶ 开始画</button><button id="cancel">取消</button>
@@ -21,12 +25,13 @@
 </section>
 <section class="talk">
 <div class="row"><i>✦</i><div><h2>小墨</h2><small id="model">绘画伙伴</small></div><button id="audio">朗读关</button></div>
+<div id="review" role="status"><strong id="phase">视觉绘画</strong><div id="observation">模型将核对虚拟画板截图并控制绘画。可随时暂停和继续。</div></div>
 <div id="log" role="log"></div>
-<div class="chips row"><button>画到哪了</button><button>慢一点</button><button>教学模式</button></div>
-<form><input id="text" placeholder="说说你想怎么画…" maxlength="500" autocomplete="off" aria-label="输入消息"><button>↑</button></form>
+<div class="chips row"><button>画小猫</button><button>画到哪了</button><button>慢一点</button><button>开始画</button></div>
+<form><input id="text" placeholder="想画什么，或问问进度…" maxlength="500" autocomplete="off" aria-label="输入消息"><button>↑</button></form>
 <div class="row voice"><button id="mic">开启语音</button><button id="hush">打断朗读</button><small id="status"></small></div>
 </section>
 </main>
-<footer>虚拟机器人　·　InkSteps 12　 /　 上传白底黑线的单物体简笔画，最大 10 MB</footer>
+<footer>虚拟机器人　·　InkSteps 12　 /　 说出想画的内容，或上传白底黑线 PNG，最大 10 MB</footer>
 <script type="module" src="/app.js"></script>
 </html>
