@@ -8,7 +8,7 @@
 2. **画稿与规划**　上传 PNG 或将 Sketch 渲染为 PNG，交给独立的 InkSteps V12 推理进程生成笔顺、轨迹、分组和讲解。计划通过校验后等待开始。
 3. **绘制与复核**　VisualRun 在开始、续画和每次运动结束时送审预期图与实际画板。模型授权下一笔或一组，末笔复核通过后才报告完成。暂停保留进程内断点。
 
-默认使用二维画板。可选用[进程内 MuJoCo](hardware/mujoco/README.md) 或[通过 ROS 2 控制 MuJoCo 仿真节点](hardware/ros2/README.md)。两者均模拟 PiPER 机械臂。当前尚未接入真机或相机。
+默认使用二维画板。PiPER 仿真支持[进程内 MuJoCo](hardware/mujoco/README.md)、[通过 ROS 2 控制 MuJoCo 节点](hardware/ros2/README.md)和[松灵 SDK 虚拟 CAN 测试](hardware/piper_sdk/README.md)。SDK 测试通过官方 JointCtrl 发送六轴目标，MuJoCo 产生仿真反馈。真机接口目前只支持单独读取关节反馈。
 
 ## 运行
 

@@ -35,7 +35,7 @@ class Voice(Section):
 
 
 class Robot(Section):
-    backend: Literal["simulator", "mujoco", "ros2"] = "simulator"
+    backend: Literal["simulator", "mujoco", "ros2", "piper_sdk_sim"] = "simulator"
     speed: float = Field(1, ge=.25, le=4)
     teaching: bool = False
 

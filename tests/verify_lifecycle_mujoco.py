@@ -1,8 +1,9 @@
 """Live PNG → V12 → MuJoCo lifecycle. Only visual approval is stubbed.
 
-Run .venv/bin/python tests/verify_lifecycle_mujoco.py [output-dir].
+Run .venv/bin/python tests/verify_lifecycle_mujoco.py [--sdk] [output-dir].
 Requires the bundled V12 runtime, bubblewrap and local MuJoCo dependencies.
 """
+import argparse
 import asyncio
 import base64
 from hashlib import sha256
@@ -51,7 +52,7 @@ def excess(first, second):
     return sum(ImageChops.subtract(second.filter(ImageFilter.MinFilter(5)), first).histogram()[129:])
 
 
-async def verify(output, engine):
+async def verify(output, engine, sdk=False):
     source = sample_png()
     if not source:
         raise FileNotFoundError('缺少圆窗小屋 PNG 样本，请先安装 V12 数据')
@@ -69,7 +70,13 @@ async def verify(output, engine):
                                         input_sha256=sha256(data).hexdigest(), strokes=len(trace)))
         return {'trace': trace}
 
-    agent = Agent(backend_factory=Piper)
+    backend = Piper
+    if sdk:
+        from hardware.piper_sdk.backend import SdkPiper
+        from importlib.metadata import version
+        backend = SdkPiper
+        report.update(transport='piper_sdk_virtual', piper_sdk=version('piper-sdk'))
+    agent = Agent(backend_factory=backend)
     session = Session(Plans(infer), agent=agent)
     events = session.subscribe(asyncio.Queue())
 
@@ -132,6 +139,11 @@ async def verify(output, engine):
         final = capture(session, output, 'completed.png')
         assert final['visual']['phase'] == 'verified' and final['index'] == final['total'] == 20
         assert sim.motion is None and not sim.fault and sim.force == 0 and sim.samples > 0
+        if sdk:
+            robot = final['robot']
+            steps = round(sim.data.time / sim.m.opt.timestep)
+            assert robot['transport'] == 'piper_sdk_virtual'
+            assert robot['command_frames'] == robot['feedback_frames'] == 3 * steps > 0
         messages = [events.get_nowait() for _ in range(events.qsize())]
         completed = [e['task_id'] for e in messages if e['type'] == 'drawing_completed']
         assert completed == [second], completed
@@ -154,15 +166,20 @@ async def verify(output, engine):
         await session.close()
 
 
-async def main(output):
+async def main(output, sdk=False):
     engine = Engine()
     try:
         with patch.object(dialog, 'available', return_value=False), patch.object(visual, 'inspect', visual_fixture.inspect):
             async with asyncio.timeout(240):
-                await verify(output, engine)
+                await verify(output, engine, sdk)
     finally:
         await engine.close()
 
 
 if __name__ == '__main__':
-    asyncio.run(main(Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT/'.run'/'lifecycle-check'))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--sdk', action='store_true', help='Use AgileX SDK on virtual CAN')
+    parser.add_argument('output', nargs='?', type=Path)
+    args = parser.parse_args()
+    name = 'piper-sdk-check' if args.sdk else 'lifecycle-check'
+    asyncio.run(main(args.output or ROOT/'.run'/name, args.sdk))

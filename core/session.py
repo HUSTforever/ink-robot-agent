@@ -521,7 +521,10 @@ class Session:
         if key == 'sample':
             self.cancel_narration()
             self._cancel_planning()
+            previous = self.agent.sim
             self.agent = Agent(wiki=self.agent.wiki, backend_factory=self.agent.backend_factory)
+            if hasattr(previous, 'close'):
+                previous.close()
             self._last_advance = time.monotonic()
             self._publish(self.plan_event())
             self.publish_tick()

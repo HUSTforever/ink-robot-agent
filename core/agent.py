@@ -23,6 +23,9 @@ class Agent:
             if config.robot.backend == 'mujoco':
                 from hardware.mujoco.backend import Piper
                 backend_factory = Piper
+            elif config.robot.backend == 'piper_sdk_sim':
+                from hardware.piper_sdk.backend import SdkPiper
+                backend_factory = SdkPiper
             elif config.robot.backend == 'ros2':
                 from hardware.ros2.backend import Ros2Piper
                 backend_factory = Ros2Piper

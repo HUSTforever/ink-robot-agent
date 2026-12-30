@@ -12,7 +12,7 @@
 | 识别意图 | [Session](../../core/session.py)、[Agent](../../core/agent.py)、[对话网关](../../providers/dialog.py) | 本地先处理暂停、取消和快捷指令，按需调用模型和技能 |
 | 准备画稿 | [绘画能力](../../capabilities/drawing/) | 上传 PNG 或渲染 Sketch，调用 V12 规划，校验后加载轨迹并等待开始 |
 | 执行与复核 | [VisualRun](../../core/visual_run.py)、[视觉网关](../../providers/visual.py) | 开始、恢复和每次授权运动结束时对比预期图与当前画板。复核失败时停笔 |
-| 选择后端 | [二维模拟](../../robot_tools/player.py)、[MuJoCo](../../hardware/mujoco/README.md)、[ROS 2](../../hardware/ros2/README.md) | 默认使用二维画板。后两种方式分别在进程内和 ROS 2 仿真节点中执行 PiPER 动力学 |
+| 选择后端 | [二维模拟](../../robot_tools/player.py)、[MuJoCo](../../hardware/mujoco/README.md)、[ROS 2](../../hardware/ros2/README.md)、[松灵 SDK](../../hardware/piper_sdk/README.md) | 默认使用二维画板。PiPER 动力学由 MuJoCo 执行，可直接调用、使用 ROS 2 节点或通过 SDK 虚拟 CAN 传递关节指令 |
 | 查询与归档 | [状态快照](../../robot_tools/status.py)、[Wiki](../../memory/wiki.py) | 按需查询画板、轨迹和遥测。最后一笔通过复核且启用记忆时归档作品 |
 
 会话提供 prepare、start、status、pause、resume 和 cancel 六项操作。暂停后用任务 ID 和断点 ID 继续，恢复前重新核对画板。断点只保存在当前进程，进程重启后无法续画。ROS 2 后端依赖外部仿真节点，尚未接入真机或相机。

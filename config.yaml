@@ -13,7 +13,7 @@ voice:
   language: zh-CN
   rate: 1.0
 robot:
-  backend: simulator  # simulator 轻量画板；mujoco 直接动力学；ros2 通过 ROS 2 控制 MuJoCo/真机
+  backend: simulator  # simulator 二维画板，mujoco 直接仿真，ros2 仿真节点，piper_sdk_sim 松灵 SDK 虚拟 CAN
   speed: 1.0
   teaching: false
 inksteps:

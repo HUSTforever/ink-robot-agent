@@ -106,11 +106,14 @@ class Piper(Simulator):
         yield from segment(pos, 100, times[-1], times[-1])
         yield from segment(np.r_[xy[-1], high], 550, times[-1], times[-1])
 
+    def joint_control(self, q, prev):
+        m, d = self.m, self.data
+        d.ctrl[:] = q - m.actuator_biasprm[:, 2]/m.actuator_gainprm[:, 0]*(q-prev)/m.opt.timestep
+
     def step(self, xyz):
         m, d = self.m, self.data
         prev = self.ref.qpos.copy()
-        q = solve(m, self.ref, xyz)
-        d.ctrl[:] = q - m.actuator_biasprm[:, 2]/m.actuator_gainprm[:, 0]*(q-prev)/m.opt.timestep
+        self.joint_control(solve(m, self.ref, xyz), prev)
         mj.mj_step(m, d)
         mj.mj_forward(m, d)
         if (d.warning.number.any() or not np.isfinite(d.qpos).all() or

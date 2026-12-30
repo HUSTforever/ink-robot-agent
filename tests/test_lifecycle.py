@@ -1,3 +1,4 @@
+import asyncio
 import unittest
 from ink_service import Worker, options
 
@@ -13,7 +14,9 @@ class Lifecycle(unittest.IsolatedAsyncioTestCase):
             await w.maintain()
             first = w.engine.proc
             first.kill()
-            await first.wait()
+            # A surviving sandbox worker can still hold stdout until it sees EOF.
+            first.stdin.close()
+            await asyncio.wait_for(first.wait(), timeout=15)
             await w.maintain()
             self.assertTrue(w.wanted)
             self.assertIsNone(w.engine.proc)
