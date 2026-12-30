@@ -84,7 +84,8 @@ class Session:
                                   if self.thinking else 0)
         if hasattr(self.agent.sim, 'telemetry'):
             message['motion'] = self.agent.sim.telemetry()
-            if self.agent.visual and self.agent.sim.canvas and self.agent.visual.phase != 'cancelled':
+            if (self.agent.visual and self.agent.sim.canvas and self.agent.visual.phase != 'cancelled'
+                    and not self.agent.hand_coop):
                 message['ink_trial'] = self.ink_trial.status()
         if self.agent.visual and self.agent.sim.canvas:
             message['frame'] = png_url(self.agent.sim.canvas.image)
@@ -183,7 +184,7 @@ class Session:
         if key:
             self.ink_trial.reset()
             run = key[0]
-            run.review = Checkpoint(run.sim)
+            run.review = Checkpoint(run)
             task = asyncio.create_task(self._review(key))
             self._review_task = task
             self._reviews.add(task)
@@ -196,7 +197,7 @@ class Session:
         sim = run.sim
         review = run.review
         try:
-            result = await visual.inspect(sim.strokes, index, elapsed, review.frame)
+            result = await visual.inspect(review.strokes, index, elapsed, review.frame)
             allowed = {'finish'} if index == len(sim.strokes) else {'draw_group', 'draw_stroke'}
             if result.action not in allowed | {'pause'}:
                 raise ValueError('Unexpected visual action')
@@ -229,7 +230,7 @@ class Session:
             event = dict(type='drawing_completed', stroke_id=index, **self.agent.snapshot())
             self._publish(event)
             self._save(event)
-        if at_boundary and run.phase != 'verified' and result.action != 'pause' and not single:
+        if at_boundary and not (run.coop or single or run.phase == 'verified' or result.action == 'pause'):
             self._start_narration()
         else:
             self.publish_answer(answer)
@@ -301,6 +302,24 @@ class Session:
         self.publish_answer(answer)
         self.publish_tick()
         return answer
+
+    def coop_stroke(self, message):
+        agent = self.agent
+        if (self._closed or not agent.hand_coop or not agent.visual or agent.planning
+                or message.get('task_id') != agent.task_id):
+            return '画稿或合作模式已更新，请确认当前回合。'
+        sim = agent.sim
+        index = sim.index
+        error = agent.visual.hand_stroke(message.get('checkpoint_id'), message.get('points'))
+        if error:
+            return error
+        self.interrupt()
+        events = ['stroke_completed']
+        if sim.index == len(sim.strokes) or sim.strokes[index]['group'] != sim.strokes[sim.index]['group']:
+            events.append('group_completed')
+        for event in agent.stroke_events(index, events):
+            self._publish(dict(event, actor='你'))
+        self._after_action(None)
 
     def start(self, *, task_id):
         return self._motion_tool('start', task_id)
@@ -522,7 +541,8 @@ class Session:
             self.cancel_narration()
             self._cancel_planning()
             previous = self.agent.sim
-            self.agent = Agent(wiki=self.agent.wiki, backend_factory=self.agent.backend_factory)
+            self.agent = Agent(wiki=self.agent.wiki, backend_factory=self.agent.backend_factory,
+                               hand_input=self.agent.hand_input)
             if hasattr(previous, 'close'):
                 previous.close()
             self._last_advance = time.monotonic()

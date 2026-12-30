@@ -68,7 +68,10 @@ function paint(){
     }
     ctx.stroke()
   }
-  if($('ghost').checked)for(const s of plan.strokes)line(s,Infinity,'#c5d1cb',1.8)
+  if($('ghost').checked){
+    for(const s of plan.strokes.slice(state.frame?state.index:0))line(s,Infinity,'#c5d1cb',1.8)
+    if(state.visual?.waiting_hand)line(plan.strokes[state.index],Infinity,'#ed8b38',3)
+  }
   if(state.frame){
     const frame=new Image()
     frame.onload=()=>{
@@ -85,14 +88,30 @@ function paint(){
   if(state.elapsed>0 && state.index<state.total)line(plan.strokes[state.index],state.elapsed,'#16786b',2.35)
 }
 function update(){
-  trialStatus()
+  updatePen()
   const {state:s,index,total,speed,part,teaching}=state
   const active=['drawing','paused'].includes(s)
   const v=state.visual, checking=v?.phase==='checking'
   const visualActive=active && !!v
+  const coop=!room && state.skill==='coop', hand=coop && v?.waiting_hand
+  $('coop').disabled=busy||!!state.planning||(!coop && (active||state.thinking))
+  $('coop').textContent=coop?'退出合作':'一人一笔'
+  $('coop').setAttribute('aria-pressed',String(coop))
+  $('relay').hidden=!coop
+  document.querySelector('.board').classList.toggle('hand',!!hand)
+  if(coop){
+    const target='第 '+(index+1)+' 笔 · '+part
+    $('turn').textContent=hand?'轮到你 · '+target:checking?'正在核对画板':
+      s==='drawing'?'小墨在画 · '+target:s==='completed'?'合作画完成':'合作画 · '+labels[s]
+    $('hint').textContent=hand?($('ghost').checked?'沿橙线画一笔，松手换人':'在画板上画一笔，松手换人'):
+      checking?'核对通过后自动继续':s==='drawing'?'小墨画完这一笔就停':
+      s==='paused'?'点击继续，重新核对画板':'点击重新画，再来一轮'
+  }
+  $('mode').hidden=coop
   $('mode').disabled=visualActive
   $('play').textContent=checking?'Ⅱ 暂停':({drawing:'Ⅱ 暂停',paused:'▶ 继续',completed:'▶ 重新画',cancelled:'▶ 重新画'})[s]||'▶ 开始画'
-  const phases={checking:'核对截图中',drawing:'视觉绘画',paused:'已暂停',verified:'已核对完成',cancelled:'已取消'}
+  if(hand)$('play').textContent='让小墨代画'
+  const phases={checking:'核对截图中',drawing:'视觉绘画',paused:hand?'等你落笔':'已暂停',verified:'已核对完成',cancelled:'已取消'}
   $('phase').textContent=v?phases[v.phase]+' · 已核对 '+v.checked+'/'+total+' 笔':'视觉绘画'
   if(state.motion?.backend==='mujoco'){
     $('phase').textContent+=' · PiPER 仿真 '+state.motion.normal_n.toFixed(2)+' N'
@@ -109,7 +128,7 @@ function update(){
   $('play').disabled=busy||!!waiting
   $('mode').textContent=visualActive?'视觉核对':teaching?'分组等待':'连续绘画'
   $('speed').textContent=speed+'×'
-  $('badge').textContent=checking?'核对中':labels[s]
+  $('badge').textContent=hand?'请落笔':checking?'核对中':labels[s]
   $('part').textContent=s==='completed'?'完成':part
   $('count').textContent=index+' / '+total+' 笔'
   const progress=document.querySelector('progress')
@@ -131,12 +150,15 @@ socket.onmessage=({data})=>{
     $('model').textContent=m.provider
     $('network').textContent='● 已连接'
     if(room)bubble('正在查看 Dify 会话中的「'+m.name+'」。请在 Dify 中控制画笔。')
+    else if(m.skill==='coop')bubble(m.visual?.waiting_hand?'轮到你了。在画板上画一笔，松手换人。':'已连接到合作画。')
     else if(!planBefore)bubble('你想画什么？可以说“画一只小猫”，再说“开始画”让我逐组画完。')
     else if(!m.generated)bubble('「'+m.name+'」已准备好，共 '+m.total+' 笔。说“开始画”开始逐组核对。')
   }
   if(['plan','tick'].includes(m.type)){state=m;update()}
 }
 socket.onclose=()=>{
+  clearDrag()
+  canvas.classList.remove('marking')
   updateActivity({})
   $('network').textContent='已断开，请刷新'
   voice.stop()
@@ -152,11 +174,12 @@ function command(action){
   }
   send(msg)
 }
-$('play').onclick=()=>command(state.visual?.phase==='checking'?'pause':({drawing:'pause',paused:'resume'})[state.state]||'start')
+$('coop').onclick=()=>command(state.skill==='coop'?'skill:off':'skill:coop')
+$('play').onclick=()=>command(state.visual?.waiting_hand?'coop_swap':state.visual?.phase==='checking'?'pause':({drawing:'pause',paused:'resume'})[state.state]||'start')
 for(const action of ['cancel','faster','slower'])$(action).onclick=()=>command(action)
 $('mode').onclick=()=>command(state.teaching?'auto':'teach')
 $('sample').onclick=()=>send({type:'load',id:'sample'})
-$('ghost').onchange=paint
+$('ghost').onchange=()=>{if(state)update()}
 $('file').onchange=async e=>{
   const file=e.target.files[0]
   if(!file)return
@@ -206,15 +229,17 @@ function clearDrag(){
   drag=null
   brush.clearRect(0,0,360,360)
 }
-function trialStatus(){
+function updatePen(){
   const trial=state.ink_trial
+  const hand=!room && state.visual?.waiting_hand
+  if(drag && (drag.task!==state.task_id || drag.checkpoint!==(hand?state.visual.checkpoint_id:null)))clearDrag()
   $('trial').hidden=room!==null || !trial
   const locked=!trial || trial.checking || state.visual?.phase==='checking'
-  if(locked || (drag && drag.task!==state.task_id)){
+  if(locked){
     marking=false
-    clearDrag()
+    if(!hand)clearDrag()
   }
-  canvas.classList.toggle('marking',marking)
+  canvas.classList.toggle('marking',!!hand || marking)
   $('pen').setAttribute('aria-pressed',String(marking))
   $('pen').textContent=marking?'退出添笔':'手动添笔'
   if(!trial)return
@@ -226,7 +251,7 @@ function trialStatus(){
     trial.result || (state.state==='drawing'?'可直接添笔，组末自动核对。暂停后可单独核对。':
     marking?'在画板上拖动鼠标或触控笔，松开后提交。':'可在画板上添线，单独核对不会启动机械臂。')
 }
-$('pen').onclick=()=>{marking=!marking;clearDrag();trialStatus()}
+$('pen').onclick=()=>{marking=!marking;clearDrag();updatePen()}
 for(const [id,action] of [['inspect','check'],['erase','clear']]){
   $(id).onclick=()=>{clearDrag();send({type:'ink_trial',action,task_id:state.task_id})}
 }
@@ -236,11 +261,13 @@ function boardPoint(e){
           180+(e.clientY-r.top-r.height/2)*360/size]
 }
 canvas.onpointerdown=e=>{
-  if(!marking || drag || e.button!==0)return
+  if(!canvas.classList.contains('marking') || drag || e.button!==0)return
   const p=boardPoint(e)
   if(p.some(v=>v<0 || v>360))return
   canvas.setPointerCapture(e.pointerId)
-  drag={id:e.pointerId,task:state.task_id,points:[p]}
+  const checkpoint=state.visual?.waiting_hand?state.visual.checkpoint_id:null
+  brush.lineWidth=checkpoint?3:4
+  drag={id:e.pointerId,task:state.task_id,checkpoint,points:[p]}
 }
 canvas.onpointermove=e=>{
   if(!drag || drag.id!==e.pointerId || drag.points.length>=2048)return
@@ -254,7 +281,10 @@ canvas.onpointermove=e=>{
 canvas.onpointerup=e=>{
   if(!drag || drag.id!==e.pointerId)return
   canvas.onpointermove(e)
-  send({type:'ink_trial',action:'add',task_id:drag.task,points:drag.points})
+  if(drag.checkpoint){
+    canvas.classList.remove('marking')
+    send({type:'coop_stroke',task_id:drag.task,checkpoint_id:drag.checkpoint,points:drag.points})
+  }else send({type:'ink_trial',action:'add',task_id:drag.task,points:drag.points})
   clearDrag()
 }
-canvas.onpointercancel=clearDrag
+canvas.onlostpointercapture=canvas.onpointercancel=e=>{if(drag?.id===e.pointerId)clearDrag()}

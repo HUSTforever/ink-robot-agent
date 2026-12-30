@@ -34,6 +34,15 @@ robot:
   backend: ros2
 ```
 
+需要在同一个绘画仿真进程里实时观察/手动控制机械臂时，在终端 A 给节点打开 MuJoCo 交互窗口：
+
+```bash
+source /home/zdl/cx/ros2/env.sh
+ros2 run inksteps_piper_sim piper_sim_node --ros-args -p viewer:=true
+```
+
+在窗口左侧 Control 面板拖动关节滑块即可接管；拖动会自动把网页绘画置为暂停。也可用 `/sim/manual`（`std_srvs/SetBool`）进出接管模式，或向 `/sim/joint_target`（`sensor_msgs/JointState`，`joint1..joint6`）发布实时关节目标角。退出接管后网页可继续或取消当前任务。
+
 ### 终端 C：桌面实时三维窗口（可选）
 
 窗口只订阅网页 WebSocket，仍可用 robot-agent 原有 3.12 虚拟环境：

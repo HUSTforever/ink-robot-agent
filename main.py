@@ -34,7 +34,7 @@ def get_session():
     global default_session
     if default_session is None or default_session._closed:
         wiki = Wiki('web-' + config.memory.profile) if config.memory.enabled else None
-        default_session = Session(cache, agent=Agent(wiki=wiki), prompt_cache=prompt_cache)
+        default_session = Session(cache, agent=Agent(wiki=wiki, hand_input=True), prompt_cache=prompt_cache)
     return default_session
 
 
@@ -169,6 +169,11 @@ async def websocket(ws: WebSocket):
                         prepare_image(payload, session.agent, session.agent.rev))
                     _preparations.add(preparing)
                     preparing.add_done_callback(_preparations.discard)
+                elif kind == 'coop_stroke':
+                    error = session.coop_stroke(msg)
+                    if error:
+                        await queue.put(dict(type='answer', text=error))
+                        await queue.put(session.tick_event())
                 elif kind == 'ink_trial':
                     error = session.ink_trial.edit(msg)
                     if error:

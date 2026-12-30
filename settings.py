@@ -36,6 +36,7 @@ class Voice(Section):
 
 class Robot(Section):
     backend: Literal["simulator", "mujoco", "ros2", "piper_sdk_sim"] = "simulator"
+    viewer: bool = False  # mujoco：打开可直接扰动的桌面三维窗口
     speed: float = Field(1, ge=.25, le=4)
     teaching: bool = False
 
@@ -81,6 +82,7 @@ def load(root=ROOT):
     environ = dict(os.environ)
     overrides = [
         (('ROBOT_BACKEND',), 'robot', 'backend'),
+        (('MUJOCO_VIEWER',), 'robot', 'viewer'),
         (('PORT',), 'server', 'port'),
         (('LLM_TIMEOUT',), 'model', 'timeout'),
         (('VISUAL_TIMEOUT',), 'model', 'visual_timeout'),

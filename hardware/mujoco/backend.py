@@ -1,13 +1,16 @@
 """PiPER dynamics. Each session owns its data, while the compiled model is shared."""
+import threading
 from functools import lru_cache
 from math import ceil, isfinite
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 import mujoco as mj
 import numpy as np
 from PIL import ImageDraw
 
 from robot_tools.player import Simulator
+from settings import config
 
 SCALE = .00032  # metres per board pixel
 CONTACT = .02  # newtons
@@ -15,7 +18,26 @@ CONTACT = .02  # newtons
 
 @lru_cache(maxsize=1)
 def model():
-    return mj.MjModel.from_xml_path(str(Path(__file__).with_name('scene.xml')))
+    """Compile the scene with an ink surface that never takes part in contacts."""
+    path = Path(__file__).with_name('scene.xml')
+    root = ET.parse(path).getroot()
+    compiler = root.find('compiler')
+    compiler.set('meshdir', str((path.parent/compiler.get('meshdir')).resolve()))
+    asset = root.find('asset')
+    ET.SubElement(asset, 'texture', name='ink', type='2d', builtin='flat',
+                  width='360', height='360', rgb1='1 1 1')
+    ET.SubElement(asset, 'material', name='ink', texture='ink', rgba='.99 .99 .97 1')
+    paper = root.find(".//geom[@name='paper']")
+    x, y, z = map(float, paper.get('pos').split())
+    top = z + float(paper.get('size').split()[2])
+    half = SCALE*180
+    ET.SubElement(root.find('worldbody'), 'geom', name='drawing', type='box',
+                  pos=f'{x} {y} {top+.000025}', size=f'{half} {half} .000025',
+                  material='ink', contype='0', conaffinity='0')
+    m = mj.MjModel.from_xml_string(ET.tostring(root, encoding='unicode'))
+    m.vis.headlight.ambient[:] = .48
+    m.vis.headlight.diffuse[:] = .48
+    return m
 
 
 def solve(model, ref, xyz):
@@ -43,6 +65,8 @@ class Piper(Simulator):
         super().__init__(strokes)
         self.m = model()
         self.data, self.ref = mj.MjData(self.m), mj.MjData(self.m)
+        self.lock = threading.Lock()  # Shared with the desktop window's sync thread.
+        self.hold = None  # Joint pose the powered arm holds between tasks.
         # Optional transport hook: the ROS 2 bridge mirrors ink pixels generated
         # in this process without sharing a PIL canvas across processes.
         self.ink_log = None
@@ -52,15 +76,20 @@ class Piper(Simulator):
         self.tcp = self.data.site('tcp')
         self.wrench = np.zeros(6)
         self.reset_motion()
+        if config.robot.viewer and config.robot.backend == 'mujoco':
+            from hardware.mujoco import gui
+            gui.attach(self)
 
     def reset_motion(self):
-        for data in self.data, self.ref:
-            mj.mj_resetDataKeyframe(self.m, data, 0)
-            mj.mj_forward(self.m, data)
-        self.motion = None
-        self.last = None
-        self.credit = self.force = self.peak = self.samples = 0
-        self.fault = ''
+        with self.lock:
+            for data in self.data, self.ref:
+                mj.mj_resetDataKeyframe(self.m, data, 0)
+                mj.mj_forward(self.m, data)
+            self.motion = None
+            self.last = None
+            self.credit = self.force = self.peak = self.samples = 0
+            self.fault = ''
+            self.hold = None
 
     def control(self, action):
         super().control(action)
@@ -112,41 +141,67 @@ class Piper(Simulator):
 
     def step(self, xyz):
         m, d = self.m, self.data
-        prev = self.ref.qpos.copy()
-        self.joint_control(solve(m, self.ref, xyz), prev)
-        mj.mj_step(m, d)
-        mj.mj_forward(m, d)
-        if (d.warning.number.any() or not np.isfinite(d.qpos).all() or
-                np.any((d.qpos < m.jnt_range[:, 0]) | (d.qpos > m.jnt_range[:, 1]))):
-            raise RuntimeError('关节越界或仿真异常')
-        self.force = 0.
-        for i, contact in enumerate(d.contact):
-            if set(contact.geom) != self.pair:
-                raise RuntimeError('发生笔尖与纸张以外的碰撞')
-            mj.mj_contactForce(m, d, i, self.wrench)
-            self.force += self.wrench[0]
-        if self.force <= CONTACT:
-            if self.ink_log is not None and self.last is not None:
-                self.ink_log.append(None)
-            self.last = None
-            return
-        self.samples += 1
-        self.peak = max(self.peak, self.force)
-        pixel = tuple(np.rint((self.tcp.xpos[:2]-self.center[:2])/[SCALE, -SCALE]+180).astype(int))
-        if self.last != pixel:
-            if self.canvas is not None:
-                draw = ImageDraw.Draw(self.canvas.base)
-                x, y = pixel
-                draw.ellipse((x-1, y-1, x+1, y+1), fill=0)
-                if self.last:
-                    draw.line([self.last, pixel], fill=0, width=3)
-            if self.ink_log is not None:
-                self.ink_log.append([int(pixel[0]), int(pixel[1])])
-        self.last = pixel
+        with self.lock:
+            prev = self.ref.qpos.copy()
+            self.joint_control(solve(m, self.ref, xyz), prev)
+            mj.mj_step(m, d)
+            mj.mj_forward(m, d)
+            if (d.warning.number.any() or not np.isfinite(d.qpos).all() or
+                    np.any((d.qpos < m.jnt_range[:, 0]) | (d.qpos > m.jnt_range[:, 1]))):
+                raise RuntimeError('关节越界或仿真异常')
+            self.force = 0.
+            for i, contact in enumerate(d.contact):
+                if set(contact.geom) != self.pair:
+                    raise RuntimeError('发生笔尖与纸张以外的碰撞')
+                mj.mj_contactForce(m, d, i, self.wrench)
+                self.force += self.wrench[0]
+            if self.force <= CONTACT:
+                if self.ink_log is not None and self.last is not None:
+                    self.ink_log.append(None)
+                self.last = None
+                return
+            self.samples += 1
+            self.peak = max(self.peak, self.force)
+            pixel = tuple(np.rint((self.tcp.xpos[:2]-self.center[:2])/[SCALE, -SCALE]+180).astype(int))
+            if self.last != pixel:
+                if self.canvas is not None:
+                    draw = ImageDraw.Draw(self.canvas.base)
+                    x, y = pixel
+                    draw.ellipse((x-1, y-1, x+1, y+1), fill=0)
+                    if self.last:
+                        draw.line([self.last, pixel], fill=0, width=3)
+                if self.ink_log is not None:
+                    self.ink_log.append([int(pixel[0]), int(pixel[1])])
+            self.last = pixel
+
+    def idle(self, steps):
+        """Power-hold between tasks so the open window stays pushable."""
+        if self.state not in ('ready', 'completed', 'cancelled'):
+            return False
+        with self.lock:
+            if self.hold is None:
+                self.hold = self.data.qpos.copy()
+            self.data.ctrl[:] = self.hold
+            for _ in range(steps):
+                mj.mj_step(self.m, self.data)
+            mj.mj_forward(self.m, self.data)
+        return True
+
+    def hold_error(self):
+        """Largest joint deviation from the powered hold pose."""
+        if self.hold is None:
+            return 0.
+        with self.lock:
+            return float(np.abs(self.data.qpos - self.hold).max())
+
+    def close(self):
+        from hardware.mujoco import gui
+        gui.detach(self)
 
     def advance(self, ms):
         if self.state != 'drawing':
             return []
+        self.hold = None
         if not isfinite(ms) or ms < 0:
             raise ValueError('播放时间异常')
         self.credit += ms * self.speed

@@ -5,10 +5,10 @@ local:
   coop_swap: '换人|你先来|我先来|交换|换对方'
 tools:
   - name: coop_next
-    description: 当前轮到的一方画下一组，画完自动停下并换人
+    description: 按组接力时画下一组。网页一人一笔时可继续暂停的绘画，等待手绘时提示用户落笔
     action: next
   - name: coop_swap
-    description: 不落笔，把下一组直接换给对方
+    description: 按组接力时直接换人。网页等待用户手绘时让小墨代画这一笔
     action: swap
 feedback: '{completed_part}画好了。轮到{next_turn}，下一组画{next_part}，说“下一步”或“换人”。'
 completed: '合作画完成啦！我们一起画完了 {total} 笔、{groups} 组。'

@@ -21,7 +21,7 @@ class InkTrial:
         agent = session.agent
         sim = agent.sim
         run = agent.visual
-        if (message.get('task_id') != agent.task_id or not run or not sim.canvas or
+        if (message.get('task_id') != agent.task_id or not run or run.coop or not sim.canvas or
                 not hasattr(sim, 'telemetry') or run.phase not in ('paused', 'verified', 'drawing')):
             return '请在仿真绘制中、暂停或完成后操作，核对期间请稍候。'
         canvas = sim.canvas
@@ -67,7 +67,7 @@ class InkTrial:
     async def check(self, run, generation, canvas):
         sim = run.sim
         try:
-            verdict = await visual.inspect(sim.strokes, sim.index, sim.elapsed, canvas.image.copy())
+            verdict = await visual.inspect(run.expected, sim.index, sim.elapsed, canvas.image.copy())
             if verdict.action == 'pause':
                 label = '模型建议暂停'
             elif verdict.action == ('finish' if sim.index == len(sim.strokes) else 'draw_group') or (

@@ -41,3 +41,44 @@ class LiveViewTest(unittest.TestCase):
         self.assertEqual(s.force, 0)
         paint(m, None)
         self.assertTrue((m.tex_data == 255).all())
+
+    def test_shared_model_ink_surface_never_contacts(self):
+        from hardware.mujoco.backend import model
+
+        m = model()
+        paper, drawing = m.geom('paper'), m.geom('drawing')
+        self.assertEqual(m.tex_data.size, 360 * 360 * 3)
+        self.assertEqual(m.texture('ink').id, 0)
+        self.assertEqual((drawing.contype, drawing.conaffinity), (0, 0))
+        self.assertAlmostEqual(drawing.pos[2], paper.pos[2] + paper.size[2] + .000025)
+
+    def test_external_force_pushes_the_pen(self):
+        from hardware.mujoco.backend import Piper
+
+        trace = [dict(group=1, part='横', points=[[80, 90], [245, 90]], ms=[0, 900])]
+
+        def run(push):
+            sim = Piper(trace)
+            sim.canvas = Canvas()
+            sim.control('start')
+            sim.advance(250)
+            sim.advance(1200)
+            if push:
+                sim.data.xfrc_applied[sim.m.body('link5').id][:3] = [5, 0, 0]
+                sim.advance(100)
+            return sim.tcp.xpos.copy()
+
+        self.assertGreater(abs(run(True)[0] - run(False)[0]), .001)
+
+    def test_powered_hold_accepts_force_before_start(self):
+        from hardware.mujoco.backend import Piper
+
+        sim = Piper([dict(group=1, part='横', points=[[80, 90], [245, 90]], ms=[0, 900])])
+        sim.idle(100)
+        rest = sim.tcp.xpos.copy()
+        sim.data.xfrc_applied[sim.m.body('link6').id][:3] = [5, 0, 0]
+        sim.idle(500)
+        self.assertGreater(abs(sim.tcp.xpos[0] - rest[0]), .0005)
+        sim.data.xfrc_applied[:] = 0
+        sim.idle(800)
+        self.assertLess(abs(sim.tcp.xpos[0] - rest[0]), .0002)

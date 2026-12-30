@@ -33,9 +33,10 @@ def snapshot(agent, *, include_image=False, include_robot=False, include_plan=Fa
     if include_image:
         canvas = getattr(sim, 'canvas', None)
         target = agent.target
+        expected = agent.visual.expected if agent.visual else sim.strokes
         result['vision'] = dict(
             current_image=png_url(canvas.image) if canvas is not None else None,
-            expected_image=png_url(reference(sim.strokes, sim.index, sim.elapsed)),
+            expected_image=png_url(reference(expected, sim.index, sim.elapsed)),
             target_image='data:image/png;base64,' + base64.b64encode(target).decode('ascii')
             if target else None,
         )

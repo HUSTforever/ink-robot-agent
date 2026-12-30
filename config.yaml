@@ -14,6 +14,7 @@ voice:
   rate: 1.0
 robot:
   backend: simulator  # simulator 二维画板，mujoco 直接仿真，ros2 仿真节点，piper_sdk_sim 松灵 SDK 虚拟 CAN
+  viewer: false       # 仅 mujoco：打开可直接拖拽扰动的桌面三维窗口，也可用 MUJOCO_VIEWER=1
   speed: 1.0
   teaching: false
 inksteps:

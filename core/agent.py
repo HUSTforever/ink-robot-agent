@@ -17,7 +17,8 @@ STATES = dict(ready='待开始',drawing='绘制中',paused='已暂停',cancelled
 
 
 class Agent:
-    def __init__(self, *, wiki=None, backend_factory=None):
+    def __init__(self, *, wiki=None, backend_factory=None, hand_input=False):
+        self.hand_input = hand_input
         if backend_factory is None:
             backend_factory = Simulator
             if config.robot.backend == 'mujoco':
@@ -94,7 +95,15 @@ class Agent:
         return sum(1 for i in range(len(strokes))
                    if i+1 == len(strokes) or strokes[i]['group'] != strokes[i+1]['group'])
 
+    @property
+    def hand_coop(self):
+        return self.hand_input and self.skill is not None and self.skill.name == 'coop'
+
     def turn(self):
+        if self.hand_coop:
+            if self.sim.state in ('completed', 'cancelled') or self.sim.index == len(self.sim.strokes):
+                return None
+            return '你' if self.visual and self.visual.waiting_hand else '小墨'
         if not self.skill or not self.skill.turns:
             return None
         done = 0 if self.sim.state in ('ready', 'cancelled') else self.groups_done()
@@ -145,6 +154,10 @@ class Agent:
                 return
             self.visual.boundary = True
             self.visual.phase = 'checking'
+        yield from self.stroke_events(index, events)
+
+    def stroke_events(self, index, events):
+        s = self.sim
         for event in events:
             if event == 'stroke_completed':
                 index += 1
@@ -190,6 +203,8 @@ class Agent:
         if not self.skill:
             return None
         title = self.skill.title
+        if self.hand_coop and self.visual:
+            self.visual.coop = self.visual.waiting_hand = False
         self.skill = None
         self.skill_offset = 0
         self.sim.teaching = self.skill_teaching
@@ -198,6 +213,8 @@ class Agent:
 
     def switch_skill(self, name):
         if name in ('off', 'exit', 'none', ''):
+            if self.hand_coop and self.visual and self.visual.phase in ('checking', 'drawing'):
+                self.visual.command('pause')
             title = self.exit_skill()
             return f'已退出「{title}」。' if title else '当前没有启用技能包。'
         target = skills.get(name) or skills.by_name(name)
@@ -209,13 +226,16 @@ class Agent:
             target.load()
         except Exception:
             return f'技能包「{target.title}」加载失败。'
-        if self.skill:
-            self.sim.teaching = self.skill_teaching
-        else:
-            self.skill_teaching = self.sim.teaching
+        if self.hand_input and target.name == 'coop' and self.sim.state in ('drawing', 'paused'):
+            return '已在合作画中。' if self.hand_coop else '请先取消当前绘画，再开始一人一笔。'
+        self.exit_skill()
+        self.skill_teaching = self.sim.teaching
         self.skill = target
         self.skill_offset = 0
         s = self.sim
+        if self.hand_coop:
+            s.teaching = False
+            return '已进入「合作画」。小墨先画一笔，轮到你时在画板上拖动，松手换人。' + self.command('start')
         s.teaching = target.pause_at == 'group'
         started = False
         before = s.state
@@ -267,6 +287,14 @@ class Agent:
             return self.command(action)
         if self.planning:
             return f'InkSteps 正在规划「{self.planning}」，请稍等。'
+        if self.hand_coop:
+            if s.state in ('completed', 'cancelled'):
+                return '本轮已结束，点击“重新画”从头开始。'
+            if action == 'swap':
+                if not self.visual.waiting_hand:
+                    return '请等小墨画完这一笔再换人。'
+                return self.visual.command('swap')
+            return self.visual.command('resume')
         if action == 'next':
             if s.state == 'completed':
                 return '这幅画已经画完了，说“重画”可以再来一次。'
@@ -346,6 +374,8 @@ class Agent:
         if getattr(sim, 'fault', ''):
             return result(False, '仿真故障，请先取消。' + sim.fault)
         if action == 'resume':
+            if run.waiting_hand:
+                return result(False, '轮到你画一笔了，或说“换人”让小墨代画。')
             if run.phase != 'paused' or not run.position_matches():
                 return result(False, '没有可恢复的已确认断点。')
             if checkpoint_id is not None and checkpoint_id != run.breakpoint['checkpoint_id']:
@@ -400,13 +430,13 @@ class Agent:
                 return '当前执行器未提供画板截图，不能开始绘制。'
             if s.state != 'ready':
                 self.task_id = uuid4().hex
-            self.visual = VisualRun(s)
+            self.visual = VisualRun(s, coop=self.hand_coop)
             self.visual.single = action == 'stroke'
             return '正在检查起始画板，核对后开始绘画。'
         elif action == 'auto':
             return '已切换为连续视觉绘画。'
         part = ''
-        if s.state not in ('completed','cancelled'):
+        if s.state not in ('completed','cancelled') and s.index < len(s.strokes):
             current = s.strokes[s.index]['part']
             if (s.state == 'paused' and s.index and not s.elapsed
                     and s.strokes[s.index-1]['group'] != s.strokes[s.index]['group']):

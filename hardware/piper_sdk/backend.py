@@ -38,4 +38,5 @@ class SdkPiper(Piper):
         return status
 
     def close(self):
+        super().close()
         self.link.close()

@@ -8,7 +8,7 @@
 2. **画稿与规划**　上传 PNG 或将 Sketch 渲染为 PNG，交给独立的 InkSteps V12 推理进程生成笔顺、轨迹、分组和讲解。计划通过校验后等待开始。
 3. **绘制与复核**　VisualRun 在开始、续画和每次运动结束时送审预期图与实际画板。模型授权下一笔或一组，末笔复核通过后才报告完成。暂停保留进程内断点。
 
-默认使用二维画板。PiPER 仿真支持[进程内 MuJoCo](hardware/mujoco/README.md)、[通过 ROS 2 控制 MuJoCo 节点](hardware/ros2/README.md)和[松灵 SDK 虚拟 CAN 测试](hardware/piper_sdk/README.md)。SDK 测试通过官方 JointCtrl 发送六轴目标，MuJoCo 产生仿真反馈。真机接口目前只支持单独读取关节反馈。
+默认使用二维画板。PiPER 仿真支持[进程内 MuJoCo](hardware/mujoco/README.md)、[通过 ROS 2 控制 MuJoCo 节点](hardware/ros2/README.md)和[松灵 SDK 虚拟 CAN 测试](hardware/piper_sdk/README.md)。SDK 测试通过官方 JointCtrl 发送六轴目标，MuJoCo 产生仿真反馈。真机接口目前只支持单独读取关节反馈。直接 MuJoCo 仿真加上 `MUJOCO_VIEWER=1` 会由服务进程打开桌面三维窗口，窗口预选笔尖，按住 Ctrl 拖动即可施加外力；待开始、绘制中和完成后都会响应，绘制中会把笔尖推偏，暂停核对时按设计冻结。
 
 ## 运行
 
@@ -81,7 +81,11 @@ Agent 读取发布版 CPU 环境摘要并比对安装标记。首次启动用随
 
 模型默认只看到统一的正交工具 `draw_control(action=start/pause/resume/cancel/draw_all/step/teach/auto/faster/slower)`、`state`、`redraw`、`sketch` 和 `use_skill`。其余玩法放在 Anthropic Agent Skills 标准目录 `skills/<name>/SKILL.md` 中：启动时只索引 frontmatter 的 `name`、`description` 和元数据；启用技能后才按需加载 Markdown 正文和可选的 `agent.yaml` 运行时扩展（触发词、专属工具、停顿策略、回合和回执模板）。底层仍由这些工具和虚拟机器人状态机执行。旧版 `start`、`stop`、`finish`、`pause`、`resume`、`slower`、`step`、`status` 等动作名只保留在本地解析器和兼容层，不再写进模型提示词。技能配置了 `allowed-tools` 时始终保留 `use_skill`，避免模型无法退出技能。
 
-当前内置基础技能「合作画」（`skills/coop/SKILL.md` + `agent.yaml`）：说“合作画”“轮流画”或“接力画”进入；每画完一组自动停下换人，轮到的一方说“下一步”“继续”或“该你了”画下一组，说“换人”可不落笔直接换人，说“退出合作”恢复普通模式。该技能还提供 `coop_next`、`coop_swap` 两个专属工具。
+**合作画（coop）**　在独立网页准备好画稿后，点击「一人一笔」或说“合作画”。小墨先画一笔。等画板提示“轮到你”，用鼠标、触控笔或手指沿橙色提示拖动，松手提交。关闭「显示底稿」可隐藏提示。手绘会替代计划中的这一笔，按实际笔迹保存到当前画板，不评价描摹准确度。每笔都要经过视觉核对，使用远端模型时手绘也会随画板截图发送。核对通过后小墨自动画下一笔，核对失败可点「继续」重试。
+
+- 点击「让小墨代画」或说“换人”可交出当前一笔。点「退出合作」保留进度，之后可继续普通绘画。取消后重新开始会清空画板。
+- 网页 `/ws` 通过 `{"type":"cmd","action":"skill:coop"}` 进入。仅在 `visual.waiting_hand=true` 时提交 `{"type":"coop_stroke","task_id":"当前任务","checkpoint_id":"当前 visual.checkpoint_id","points":[[40,50],[90,80]]}`。每笔 2 至 2048 个点，坐标范围 0 至 360，同一回合只接收一次。手绘坐标只用于画板和核对图，不下发给机械臂。
+- Dify 保留按组接力。说“下一步”或“继续”画下一组，说“换人”直接换人，说“退出合作”恢复普通模式。技能和工具定义见 [合作画](skills/coop/SKILL.md) 和 [agent.yaml](skills/coop/agent.yaml)。
 
 内置技能「一次画完」（`skills/one-shot/SKILL.md` + `agent.yaml`）：说“一次画完”“一次性画完”或“连续画模式”进入，启用后立即连续绘制到完成，不在组间停顿；绘制中说“暂停”/“继续”或调用 `pause_drawing`/`resume_drawing` 可随时暂停和继续。`redraw`（说“重新画”或“重新规划”）会清理进度、技能状态和会话历史，读取保留的原画稿 PNG 强制重新走 InkSteps 规划，完成后停在待开始状态并分配新的 `task_id`。
 
