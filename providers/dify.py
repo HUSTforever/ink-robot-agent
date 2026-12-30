@@ -265,9 +265,8 @@ def router(cache, prompt_cache=None):
             board.model_message = {k: msg[k] for k in ('role', 'content', 'tool_calls') if k in msg}
             return json.dumps(board.model_message, ensure_ascii=False)
         except Exception:
-            logging.exception('Model gateway failed')
             if board.accepts_workflow(run):
-                board.model_error = '通用模型暂时不可用，请稍后再试，或输入“示例小猫”/本地指令。'
+                board.model_error = dialog.MODEL_UNAVAILABLE
             return json.dumps({'error': 'model_unavailable'}, ensure_ascii=False)
         finally:
             if board.accepts_workflow(run):
@@ -293,8 +292,7 @@ def router(cache, prompt_cache=None):
             if not isinstance(message, dict):
                 raise ValueError('模型返回格式错误')
             if 'error' in message:
-                text = (board.model_error or
-                        '通用模型暂时不可用，请稍后再试或使用本地指令。')[:120]
+                text = board.model_error or dialog.MODEL_UNAVAILABLE
                 return board.chat_route(board.run, text)
             if message != board.model_message:
                 return board.chat_route(run, '本轮模型回执不匹配，请重新输入。')
@@ -335,7 +333,7 @@ def router(cache, prompt_cache=None):
                 except Exception:
                     pass
         except Exception:
-            action, reply = None, offline_sketch(board.query) or '暂时无法生成画稿。可以先试试“示例小猫”。'
+            action, reply = None, offline_sketch(board.query) or dialog.MODEL_UNAVAILABLE
         finally:
             if board.accepts_workflow(run):
                 board.model_done = True

@@ -11,11 +11,12 @@ from pathlib import Path
 import httpx
 
 from capabilities.drawing.sketch import Sketch, offline_sketch
-from providers import skills, memory_tools
+from providers import skills, memory_tools, model_requests
 from robot_tools.interrupt import interrupt_action
 from settings import config
 from robot_tools.status_query import StatusQuery
 
+MODEL_UNAVAILABLE = '模型暂时不可用，请稍后重试。'
 KEY = config.key.get_secret_value()
 MODEL = config.model.name
 PROMPT = (Path(__file__).resolve().parents[1]/'skills/teaching.md').read_text()
@@ -239,7 +240,7 @@ def valid_action(action, skill=None):
     return action in TOOLS or action in DRAW_ACTIONS
 
 
-async def complete(messages, **options):
+async def complete(messages, *, stage='chat', **options):
     url = _url()
     host = httpx.URL(url).host
     bypass = ','.join(filter(None, (os.getenv('no_proxy'), os.getenv('NO_PROXY')))).replace('[', '').replace(']', '')
@@ -250,11 +251,8 @@ async def complete(messages, **options):
     proxy = (os.getenv(key+'_proxy') or os.getenv(key.upper()+'_PROXY')
              or os.getenv('all_proxy') or os.getenv('ALL_PROXY')) if use_proxy else None
     headers = {'Authorization': 'Bearer ' + KEY} if KEY else {}
-    async with httpx.AsyncClient(timeout=config.model.timeout, trust_env=False, proxy=proxy) as client:
-        res = await client.post(url, headers=headers,
-            json=dict(model=_model(), messages=messages, **options))
-        res.raise_for_status()
-        return res.json()['choices'][0]['message']
+    payload = dict(model=_model(), messages=messages, **options)
+    return await model_requests.request(url, headers, proxy, payload, stage)
 
 
 def _tool(name, description, parameters=None):
@@ -331,5 +329,5 @@ async def narrate(report):
             '暂停时提示说“继续”，全部完成时祝贺。只使用回执事实，不预测进度。')),
         dict(role='user', content=json.dumps(report, ensure_ascii=False)),
     ]
-    msg = await complete(messages)
+    msg = await complete(messages, stage='narration')
     return (msg.get('content') or '').strip()[:120]

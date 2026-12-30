@@ -162,10 +162,10 @@ workflow:
             value: '{{#sys.query#}}'
         timeout:
           connect: 5
-          read: 60
+          read: 195
           write: 15
           max_connect_timeout: 5
-          max_read_timeout: 60
+          max_read_timeout: 195
           max_write_timeout: 15
         ssl_verify: true
         retry_config:

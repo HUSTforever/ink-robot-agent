@@ -62,6 +62,21 @@ Agent 读取发布版 CPU 环境摘要并比对安装标记。首次启动用随
 
 默认模型名来自 config.yaml。网页和 Dify 共用同一模型网关。对话请求包含语义大纲与近期文字，视觉请求独立发送预期图和虚拟画板截图，不发送轨迹坐标。使用远程模型时，这两张图片会离开本机。
 
+### 模型等待时间与用量
+
+| 用途 | 默认单次上限 | 配置项 | 环境变量 |
+| --- | --- | --- | --- |
+| 对话与生成画稿 | 60 秒 | `model.timeout` | `LLM_TIMEOUT` |
+| 开始、组末、续画及手动画板核对 | 30 秒 | `model.visual_timeout` | `VISUAL_TIMEOUT` |
+| 可选模型讲解 | 2.5 秒 | 超时后采用本地讲解 | — |
+| InkSteps 本地规划 | 150 秒 | `inksteps.timeout` | — |
+
+网页显示当前对话已等待的秒数，刷新后继续计时。每次模型请求单独计时，包含网络等待。一次对话涉及多次记忆工具调用时，总耗时可能超过单次上限。进入 InkSteps 后，页面切换为笔画规划提示。暂停和取消仍在本地处理。
+
+对话请求失败统一显示“模型暂时不可用，请稍后重试。” 绘画中的视觉核对失败会暂停，用户说“继续”后重新核对。
+
+在 robot-agent 目录执行 `tail -n 10 .run/model-requests.jsonl` 查看最近十次模型请求。每行记录 UTC 时间、阶段、单次上限、耗时（毫秒）、请求结果（成功、失败或取消）和接口返回的输入、输出、推理 Token 数。缺少的用量字段记为 `null`。日志不记录聊天内容、画面、推理文本、密钥或错误详情。请求成功只表示拿到模型消息，画稿和指令还要经过校验。
+
 ## 工具包与技能包
 
 模型默认只看到统一的正交工具 `draw_control(action=start/pause/resume/cancel/draw_all/step/teach/auto/faster/slower)`、`state`、`redraw`、`sketch` 和 `use_skill`。其余玩法放在 Anthropic Agent Skills 标准目录 `skills/<name>/SKILL.md` 中：启动时只索引 frontmatter 的 `name`、`description` 和元数据；启用技能后才按需加载 Markdown 正文和可选的 `agent.yaml` 运行时扩展（触发词、专属工具、停顿策略、回合和回执模板）。底层仍由这些工具和虚拟机器人状态机执行。旧版 `start`、`stop`、`finish`、`pause`、`resume`、`slower`、`step`、`status` 等动作名只保留在本地解析器和兼容层，不再写进模型提示词。技能配置了 `allowed-tools` 时始终保留 `use_skill`，避免模型无法退出技能。
@@ -85,7 +100,7 @@ Agent 读取发布版 CPU 环境摘要并比对安装标记。首次启动用随
 
 ```bash
 LLM_API_KEY= .venv/bin/python -m unittest discover -s tests -v
-node --test tests/voice.test.mjs
+node --test tests/*.test.mjs
 # 保持另一个终端的 8765 服务运行
 .venv/bin/python tests/live.py
 ```

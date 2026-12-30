@@ -25,7 +25,8 @@ class Model(Section):
     progress_feedback: bool = False
     name: str = 'deepseek-v4-flash'
     url: str = Field('https://api.deepseek.com/chat/completions', pattern=r'^https?://')
-    timeout: float = Field(12, gt=0, le=600)
+    timeout: float = Field(60, gt=0, le=600)
+    visual_timeout: float = Field(30, gt=0, le=600)
 
 
 class Voice(Section):
@@ -82,6 +83,7 @@ def load(root=ROOT):
         (('ROBOT_BACKEND',), 'robot', 'backend'),
         (('PORT',), 'server', 'port'),
         (('LLM_TIMEOUT',), 'model', 'timeout'),
+        (('VISUAL_TIMEOUT',), 'model', 'visual_timeout'),
         (('LLM_MODEL', 'MODEL_NAME', 'DEEPSEEK_MODEL'), 'model', 'name'),
         (('LLM_URL', 'CHAT_URL', 'MODEL_URL'), 'model', 'url'),
     ]

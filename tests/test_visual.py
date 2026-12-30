@@ -148,6 +148,9 @@ class VisualTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_local_multimodal_http(self):
         import os
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        self.enterContext(patch('settings.RUN', Path(self.enterContext(TemporaryDirectory()))))
         requests = []
 
         async def serve(reader, writer):

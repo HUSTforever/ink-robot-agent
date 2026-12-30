@@ -40,7 +40,7 @@ class Session:
         self.pending = None
         self.planning = None
         self.narration = None
-        self.thinking = False
+        self._thinking_since = None
         self._runner = None
         self._last_advance = time.monotonic()
         self._last_tick = 0.0
@@ -74,7 +74,14 @@ class Session:
     def plan_event(self):
         return self._with_frame(self.agent.plan())
 
+    @property
+    def thinking(self):
+        return self._thinking_since is not None
+
     def _with_frame(self, message):
+        message['thinking'] = self.thinking
+        message['thinking_ms'] = (round((time.monotonic() - self._thinking_since) * 1000)
+                                  if self.thinking else 0)
         if hasattr(self.agent.sim, 'telemetry'):
             message['motion'] = self.agent.sim.telemetry()
             if self.agent.visual and self.agent.sim.canvas and self.agent.visual.phase != 'cancelled':
@@ -84,7 +91,7 @@ class Session:
         return message
 
     def tick_event(self):
-        return self._with_frame(dict(type='tick', thinking=self.thinking, **self.agent.snapshot()))
+        return self._with_frame(dict(type='tick', **self.agent.snapshot()))
 
     def publish_plan(self):
         self.ink_trial.reset()
@@ -193,9 +200,8 @@ class Session:
             allowed = {'finish'} if index == len(sim.strokes) else {'draw_group', 'draw_stroke'}
             if result.action not in allowed | {'pause'}:
                 raise ValueError('Unexpected visual action')
-        except Exception as exc:
-            logging.warning('Visual review stopped (%s)', type(exc).__name__)
-            result = Verdict(action='pause', observation='截图核对失败，请检查模型连接后说“继续”重试。')
+        except Exception:
+            result = Verdict(action='pause', observation='截图核对失败，已暂停。说“继续”重新核对。')
         if self._checkpoint() != key:
             return
         self._review_key = self._review_task = None
@@ -263,7 +269,7 @@ class Session:
         if self.pending and not self.pending.done():
             self.pending.cancel()
         self.pending = None
-        self.thinking = False
+        self._thinking_since = None
 
     def _cancel_planning(self):
         if self.planning and not self.planning.done():
@@ -278,7 +284,7 @@ class Session:
 
     def set_thinking(self, value):
         if self.thinking != value:
-            self.thinking = value
+            self._thinking_since = time.monotonic() if value else None
             self.publish_tick()
 
     # -- actions -----------------------------------------------------------
@@ -332,6 +338,7 @@ class Session:
             result = self._motion_tool(control, self.agent.planning_id or self.agent.task_id)
             if not result['accepted']:
                 self.publish_answer(result['message'])
+                self.publish_tick()
             return result['message']
         self.cancel_narration()
         self._ensure_runner()
@@ -350,9 +357,8 @@ class Session:
             done.set_result(None)
             return done
         self.agent.rev += 1
-        self.thinking = True
         self._ensure_runner()
-        self.publish_tick()
+        self.set_thinking(True)
         task = asyncio.create_task(self._talk(text))
         self.pending = task
         return task
@@ -365,12 +371,11 @@ class Session:
         except asyncio.CancelledError:
             raise
         except Exception:
-            logging.exception('Chat turn failed')
-            result = '模型暂时不可用，可以直接说“开始画”或“暂停”。'
+            result = dialog.MODEL_UNAVAILABLE
         finally:
             if self.pending is current:
                 self.pending = None
-                self.thinking = False
+                self._thinking_since = None
         if result is None:
             self.publish_tick()
             return
@@ -381,7 +386,6 @@ class Session:
             self.publish_tick()
             return
         if isinstance(result, Sketch):
-            self.thinking = False
             self.load_sketch(result, source=text,
                              ack=f'好主意！我先想一下「{result.title}」怎么画。')
         else:

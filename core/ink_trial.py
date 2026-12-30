@@ -1,6 +1,5 @@
 """Optional paper marks. The same composite goes to the viewer and visual controller."""
 import asyncio
-import logging
 from PIL import Image, ImageDraw
 
 from providers import visual
@@ -77,9 +76,8 @@ class InkTrial:
             else:
                 raise ValueError('Unexpected visual action')
             result = label + ' · ' + verdict.observation
-        except Exception as exc:
-            logging.warning('Ink trial check failed (%s: %s)', type(exc).__name__, exc)
-            result = '核对失败（模型服务异常、超时或返回格式异常），请稍后重试。'
+        except Exception:
+            result = '核对失败，请稍后重试。'
         if self.task is not asyncio.current_task():
             return
         self.task = None

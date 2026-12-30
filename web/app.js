@@ -1,5 +1,7 @@
+import {createActivity} from './activity.js'
 import {createVoice} from './voice.js'
 const $ = id => document.getElementById(id)
+const updateActivity=createActivity($('activity'))
 const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d')
 const room=new URLSearchParams(location.search).get('dify')
 if(room){
@@ -102,7 +104,7 @@ function update(){
   const waiting=state.planning || (!active && state.thinking)
   $('cancel').disabled=!active&&!waiting&&s!=='ready'
   $('cancel').textContent=state.planning?'取消规划':'取消'
-  $('activity').textContent=state.planning?'InkSteps 正在为「'+state.planning+'」规划笔画…':state.thinking?'小墨正在思考…':''
+  updateActivity(state)
   $('file').disabled=$('sample').disabled=active||busy||!!waiting
   $('play').disabled=busy||!!waiting
   $('mode').textContent=visualActive?'视觉核对':teaching?'分组等待':'连续绘画'
@@ -135,6 +137,7 @@ socket.onmessage=({data})=>{
   if(['plan','tick'].includes(m.type)){state=m;update()}
 }
 socket.onclose=()=>{
+  updateActivity({})
   $('network').textContent='已断开，请刷新'
   voice.stop()
   voice.interrupt()

@@ -5,7 +5,6 @@ from uuid import uuid4
 from capabilities.drawing.inksteps import sample, sample_png
 from capabilities.drawing.sketch import Sketch
 from robot_tools.player import Simulator
-from robot_tools.aio import timeout as aio_timeout
 from robot_tools.backend import Backend, validate_trace
 from robot_tools.status import snapshot as read_snapshot
 from robot_tools.status_query import StatusQuery
@@ -175,8 +174,7 @@ class Agent:
             fallback = s.strokes[s.index].get('text') or f'接下来画{report["part"]}。'
         if config.model.progress_feedback and dialog.available():
             try:
-                async with aio_timeout(2.5):
-                    return await dialog.narrate(dict(report, hint=fallback)) or fallback
+                return await dialog.narrate(dict(report, hint=fallback)) or fallback
             except Exception:
                 pass
         return fallback
@@ -448,10 +446,8 @@ class Agent:
                     except Exception:
                         pass
                 answer = self.apply_reply(rev,action,reply)
-            except ValueError:
-                answer = '没能读懂模型返回的画稿或指令，请简化描述后再试。' if rev==self.rev else None
             except Exception:
-                answer = '模型暂时不可用，可以直接说“开始画”或“暂停”。' if rev==self.rev else None
+                answer = dialog.MODEL_UNAVAILABLE if rev == self.rev else None
         if answer and not isinstance(answer, (Sketch, StatusQuery)):
             self.remember(text, answer)
         return answer

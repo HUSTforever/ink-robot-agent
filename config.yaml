@@ -7,7 +7,8 @@ model:
   progress_feedback: false  # 默认本地讲解；设为 true 才额外尝试模型讲解
   name: deepseek-v4-flash
   url: https://api.deepseek.com/chat/completions
-  timeout: 12
+  timeout: 60         # 单次对话或画稿生成请求（秒）
+  visual_timeout: 30  # 单次画板复核（秒）
 voice:
   language: zh-CN
   rate: 1.0

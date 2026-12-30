@@ -197,6 +197,17 @@ class DifyFlow(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(image.headers['content-type'],'image/png')
             self.assertIn('正在规划', (await self.client.post(base+'intro')).text)
 
+    async def test_timeout_uses_same_reply_as_other_failures(self):
+        with patch.object(dialog, 'KEY', 'fake'), patch.object(
+                dialog, 'complete', side_effect=httpx.ReadTimeout('private-url')):
+            base, token, _ = await self.run_turn('画一只恐龙')
+            self.assertEqual(token, 'llm')
+            raw = await self.client.post(base+'llm')
+            self.assertEqual((await self.client.post(base+'decision', content=raw.text)).text, 'chat')
+            reply = (await self.client.post(base+'reply')).text
+            self.assertEqual(reply, '模型暂时不可用，请稍后重试。')
+            self.assertNotIn('private-url', raw.text + reply)
+
     async def test_model_gateway_errors_are_readable(self):
         base = f'/api/dify/{self.room}/{uuid4()}/'
         with patch.object(dialog, 'KEY', 'fake'), \

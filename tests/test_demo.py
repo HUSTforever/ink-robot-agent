@@ -186,6 +186,9 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
         from unittest.mock import patch
         from core.agent import Agent
         from providers import dialog
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        self.enterContext(patch('settings.RUN', Path(self.enterContext(TemporaryDirectory()))))
         requests = []
         async def endpoint(reader,writer):
             head = await reader.readuntil(b'\r\n\r\n')

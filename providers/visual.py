@@ -6,8 +6,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from providers import dialog
 from robot_tools.canvas import compare
-from robot_tools.aio import timeout as aio_timeout
-from settings import config
 
 
 class Verdict(BaseModel):
@@ -32,7 +30,6 @@ async def inspect(strokes, index, elapsed, frame):
         '{"action":"动作名","observation":"一句简短中文描述实际看到的线条"}。')
     content = [dict(type='text', text=prompt)] + [
         dict(type='image_url', image_url=dict(url=url)) for url in (expected, actual)]
-    async with aio_timeout(config.model.timeout):
-        msg = await dialog.complete([dict(role='user', content=content)],
-                                    response_format={'type': 'json_object'}, temperature=0)
+    msg = await dialog.complete([dict(role='user', content=content)], stage='visual',
+                                response_format={'type': 'json_object'}, temperature=0)
     return Verdict.model_validate_json(msg['content'])
