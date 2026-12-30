@@ -1,0 +1,204 @@
+{
+  "title": "圆窗小屋",
+  "backend": "mujoco",
+  "visual": "offline stub",
+  "speed": 4,
+  "samples": 170,
+  "pause_check_s": 0.5,
+  "status_call_ms": {
+    "mean": 2.045,
+    "max": 21.228
+  },
+  "checks": [
+    "qpos",
+    "tcp",
+    "current PNG",
+    "expected PNG",
+    "simulation time",
+    "pause stability",
+    "resumed motion",
+    "20 strokes completed"
+  ],
+  "snapshots": {
+    "before": {
+      "state": "paused",
+      "index": 0,
+      "elapsed": 0,
+      "timestamp": "2026-12-30T00:54:41.424+00:00",
+      "png": "before.png",
+      "ink_pixels": 0,
+      "robot": {
+        "backend": "mujoco",
+        "seconds": 0.0,
+        "normal_n": 0,
+        "peak_n": 0,
+        "contact_samples": 0,
+        "joints": [
+          -0.004713927972648365,
+          1.7884310619115364,
+          -1.0349337190510468,
+          -1.9358411434293026e-06,
+          0.9045454006454111,
+          0.0
+        ],
+        "tcp": [
+          0.29999999999984805,
+          7.106078705533881e-16,
+          0.02500000000008762
+        ],
+        "fault": "",
+        "units": {
+          "joints": "rad",
+          "tcp": "m",
+          "normal_n": "N",
+          "peak_n": "N",
+          "seconds": "s"
+        }
+      }
+    },
+    "moving": {
+      "state": "drawing",
+      "index": 5,
+      "elapsed": 137,
+      "timestamp": "2026-12-30T00:54:49.871+00:00",
+      "png": "moving.png",
+      "ink_pixels": 4204,
+      "robot": {
+        "backend": "mujoco",
+        "seconds": 26.076,
+        "normal_n": 1.7884,
+        "peak_n": 2.2973,
+        "contact_samples": 16440,
+        "joints": [
+          0.0006367935409483007,
+          1.7205869972116186,
+          -0.8663891308731578,
+          4.924720312639578e-06,
+          0.8029205075554299,
+          -4.841811726964765e-10
+        ],
+        "tcp": [
+          0.2667440298091805,
+          0.0015854276723895045,
+          0.009943813344696628
+        ],
+        "fault": "",
+        "units": {
+          "joints": "rad",
+          "tcp": "m",
+          "normal_n": "N",
+          "peak_n": "N",
+          "seconds": "s"
+        }
+      }
+    },
+    "paused": {
+      "state": "paused",
+      "index": 5,
+      "elapsed": 137,
+      "timestamp": "2026-12-30T00:54:50.383+00:00",
+      "png": "paused.png",
+      "ink_pixels": 4204,
+      "robot": {
+        "backend": "mujoco",
+        "seconds": 26.076,
+        "normal_n": 1.7884,
+        "peak_n": 2.2973,
+        "contact_samples": 16440,
+        "joints": [
+          0.0006367935409483007,
+          1.7205869972116186,
+          -0.8663891308731578,
+          4.924720312639578e-06,
+          0.8029205075554299,
+          -4.841811726964765e-10
+        ],
+        "tcp": [
+          0.2667440298091805,
+          0.0015854276723895045,
+          0.009943813344696628
+        ],
+        "fault": "",
+        "units": {
+          "joints": "rad",
+          "tcp": "m",
+          "normal_n": "N",
+          "peak_n": "N",
+          "seconds": "s"
+        }
+      }
+    },
+    "resumed": {
+      "state": "drawing",
+      "index": 12,
+      "elapsed": 131,
+      "timestamp": "2026-12-30T00:54:56.262+00:00",
+      "png": "resumed.png",
+      "ink_pixels": 5512,
+      "robot": {
+        "backend": "mujoco",
+        "seconds": 44.186,
+        "normal_n": 1.4141,
+        "peak_n": 2.2973,
+        "contact_samples": 24107,
+        "joints": [
+          0.0005372642877178748,
+          1.8686130134398118,
+          -1.0814117835476067,
+          3.920214675507996e-06,
+          0.869904915519057,
+          -4.0025272019140086e-10
+        ],
+        "tcp": [
+          0.3168470121406392,
+          0.0015852521362820537,
+          0.009957058824352466
+        ],
+        "fault": "",
+        "units": {
+          "joints": "rad",
+          "tcp": "m",
+          "normal_n": "N",
+          "peak_n": "N",
+          "seconds": "s"
+        }
+      }
+    },
+    "after": {
+      "state": "completed",
+      "index": 20,
+      "elapsed": 0,
+      "timestamp": "2026-12-30T00:55:02.994+00:00",
+      "png": "after.png",
+      "ink_pixels": 7446,
+      "robot": {
+        "backend": "mujoco",
+        "seconds": 65.163,
+        "normal_n": 0.0,
+        "peak_n": 2.2973,
+        "contact_samples": 34174,
+        "joints": [
+          -0.09151037988021639,
+          1.8075356770598354,
+          -1.062101646590356,
+          -1.897645341172353e-06,
+          0.9127587939984256,
+          -4.1031023984814426e-10
+        ],
+        "tcp": [
+          0.30506809664579654,
+          -0.026575018840862052,
+          0.02494860301483215
+        ],
+        "fault": "",
+        "units": {
+          "joints": "rad",
+          "tcp": "m",
+          "normal_n": "N",
+          "peak_n": "N",
+          "seconds": "s"
+        }
+      }
+    }
+  }
+}

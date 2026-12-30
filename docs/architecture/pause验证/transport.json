@@ -1,0 +1,50 @@
+{
+  "backend": "mujoco",
+  "visual": "offline stub",
+  "speed": 3,
+  "host": "loopback",
+  "results": [
+    {
+      "pause_via": "HTTP",
+      "pause_roundtrip_ms": 15.789,
+      "stroke": 1,
+      "held_100ms": true,
+      "motion_resumed": true
+    },
+    {
+      "pause_via": "WS",
+      "pause_roundtrip_ms": 18.335,
+      "stroke": 1,
+      "held_100ms": true,
+      "motion_resumed": true
+    },
+    {
+      "pause_via": "HTTP",
+      "pause_roundtrip_ms": 54.973,
+      "stroke": 1,
+      "held_100ms": true,
+      "motion_resumed": true
+    },
+    {
+      "pause_via": "WS",
+      "pause_roundtrip_ms": 1.443,
+      "stroke": 1,
+      "held_100ms": true,
+      "motion_resumed": true
+    },
+    {
+      "pause_via": "HTTP",
+      "pause_roundtrip_ms": 42.986,
+      "stroke": 1,
+      "held_100ms": true,
+      "motion_resumed": true
+    },
+    {
+      "pause_via": "WS",
+      "pause_roundtrip_ms": 12.067,
+      "stroke": 1,
+      "held_100ms": true,
+      "motion_resumed": true
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 [工作室预览](http://localhost:3000/app/1c9626d8-ed03-4eeb-a992-e6735646066f/workflow) · [可导入 DSL](local-studio.yml) · [架构图](system.svg)
 
-本机工作室使用 29 节点草稿。打开后刷新，点「预览」。如需在其他本机工作区使用，导入 local-studio.yml。inksteps.yml 是历史事件调度原型，visual 目录用于说明旧设计。
+本机工作室使用 29 节点草稿。打开后刷新，点「预览」。如需在其他本机工作区使用，导入 local-studio.yml。当前只维护这一份工作流。旧方案见[架构与验证记录](../architecture/README.md)。
 
 ## 试跑
 
@@ -35,7 +35,7 @@
 
 memory.enabled 控制本地归档。memory.allow_remote 默认为 false，远端模型不能直接查询 Wiki。用户输入、模型生成画稿及常规语义上下文仍按网关配置处理。Dify 运行记录可包含用户输入、作品标题、图片和回复，请仅在可信本机使用。完整运动轨迹保存在 Agent 侧。详见[配置说明](../../README.md)。
 
-重启 Agent 会清空内存中的画板和运行 ID。使用相同 conversation_id 可以继续查询已落盘的作品。当前仅启用模拟器，Dify 的文本打断仍包含工作流入口的网络和调度时间。
+重启 Agent 会清空内存中的画板和运行 ID。使用相同 conversation_id 可以继续查询已落盘的作品。后端由本地 Agent 配置，可使用二维画板或 PiPER 仿真。Dify 的文本打断仍包含工作流入口的网络和调度时间。
 
 ## 视觉绘画试跑
 

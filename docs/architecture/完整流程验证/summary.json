@@ -1,0 +1,152 @@
+{
+  "backend": "mujoco",
+  "visual": "offline approval stub",
+  "model": "InkSteps V12 Engine.run",
+  "source_sha256": "0db0afcc9dfb3b7ce6205e904d9087fa83c2db3d409f7e0a3deae81f178c0523",
+  "speed": 4,
+  "inference": [
+    {
+      "seconds": 6.474,
+      "input_sha256": "0db0afcc9dfb3b7ce6205e904d9087fa83c2db3d409f7e0a3deae81f178c0523",
+      "strokes": 20
+    }
+  ],
+  "preparations": [
+    {
+      "task_id": "925b84d1b94b421cb4f7183e13444fb8",
+      "state": "ready",
+      "seconds": 6.486,
+      "cache_hit": false,
+      "strokes": 20,
+      "groups": 5
+    },
+    {
+      "task_id": "376a67e9f50842d1a630ce23dd7f7299",
+      "state": "ready",
+      "seconds": 0.007,
+      "cache_hit": true,
+      "strokes": 20,
+      "groups": 5
+    }
+  ],
+  "interrupted": {
+    "paused_at": {
+      "checkpoint_id": "c5f2b1c9a5f54e4faafc7dacf06b0621",
+      "index": 0,
+      "elapsed_ms": 252.99999999999997,
+      "stroke_id": 1,
+      "robot": {
+        "backend": "mujoco",
+        "seconds": 1.383,
+        "normal_n": 1.4903,
+        "peak_n": 1.8431,
+        "contact_samples": 388,
+        "joints": [
+          0.13419107083266726,
+          1.834423874745034,
+          -1.0294763380999923,
+          1.9811674106251312e-05,
+          0.8521912056934218,
+          2.1645808081338926e-09
+        ],
+        "tcp": [
+          0.3022631794485346,
+          0.0422369845762516,
+          0.009954642462490226
+        ],
+        "fault": ""
+      }
+    },
+    "resume_phase": "checking",
+    "cancel_stroke": 2,
+    "cancel_elapsed_ms": 81,
+    "robot": {
+      "backend": "mujoco",
+      "seconds": 9.97,
+      "normal_n": 1.5328,
+      "peak_n": 2.2973,
+      "contact_samples": 7487,
+      "joints": [
+        0.10097816493189433,
+        1.8237861049407629,
+        -1.0135728166807925,
+        6.3471832228166764e-06,
+        0.8469610530830595,
+        9.832175867545451e-09
+      ],
+      "tcp": [
+        0.2998870748659589,
+        0.031808196230240914,
+        0.009951881208262514
+      ],
+      "fault": ""
+    },
+    "cancel_state": "cancelled",
+    "stable_after_cancel_s": 0.5,
+    "resume_after_cancel_rejected": true,
+    "duplicate_start_rejected": true,
+    "start_after_cancel_rejected": true
+  },
+  "finished": {
+    "task_id": "376a67e9f50842d1a630ce23dd7f7299",
+    "state": "completed",
+    "phase": "verified",
+    "stale_start_resume_cancel_rejected": true,
+    "stroke_ids": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+    ],
+    "group_ends": [
+      2,
+      5,
+      17,
+      19,
+      20
+    ],
+    "completion_events": [
+      "376a67e9f50842d1a630ce23dd7f7299"
+    ],
+    "robot": {
+      "backend": "mujoco",
+      "seconds": 65.163,
+      "normal_n": 0.0,
+      "peak_n": 2.2973,
+      "contact_samples": 34174,
+      "joints": [
+        -0.09151037988021639,
+        1.8075356770598354,
+        -1.062101646590356,
+        -1.897645341172353e-06,
+        0.9127587939984256,
+        -4.1031023984814426e-10
+      ],
+      "tcp": [
+        0.30506809664579654,
+        -0.026575018840862052,
+        0.02494860301483215
+      ],
+      "fault": ""
+    },
+    "pixel_sha256": "f8a2dc70e492805373784d4fd75935bb27f1e8c9491d1bb890ccecc2ddd20e35",
+    "missing_pixels_outside_2px": 0,
+    "extra_pixels_outside_2px": 0
+  }
+}

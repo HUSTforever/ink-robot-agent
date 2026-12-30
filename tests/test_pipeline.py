@@ -41,38 +41,36 @@ class SketchTests(unittest.TestCase):
         self.assertIsNone(offline_sketch('不要画小猫'))
 
     def test_dify_contract(self):
-        root = Path(__file__).resolve().parents[1]/'docs/dify'
-        for file in root.rglob('*.yml'):
-            workflow = yaml.safe_load(file.read_text())['workflow']
-            graph = workflow['graph']
-            nodes = {n['id']: n['data'] for n in graph['nodes']}
-            for edge in graph['edges']:
-                self.assertIn(edge['source'], nodes)
-                self.assertIn(edge['target'], nodes)
-            for node in nodes.values():
-                if node['type'] == 'code':
-                    compile(node['code'], node['title'], 'exec')
-            if file.name == 'local-studio.yml':
-                self.assertFalse(any(node['type'] == 'llm' for node in nodes.values()))
-                self.assertNotIn('deepseek', file.read_text().lower())
-                urls = [node.get('url', '') for node in nodes.values()
-                        if node['type'] == 'http-request']
-                self.assertTrue(any(url.endswith('/prepare') for url in urls))
-                self.assertTrue(any(url.endswith('/llm') for url in urls))
-                self.assertTrue(any(url.endswith('/decision') for url in urls))
-                self.assertTrue(any(url.endswith('/call') for url in urls))
-                self.assertTrue(all(url.startswith('http://127.0.0.1:8765/') for url in urls))
-                for endpoint in ('plan', 'load', 'control', 'progress', 'memory', 'reply', 'capture', 'verdict', 'timeline'):
-                    self.assertTrue(any(url.split('?')[0].endswith('/'+endpoint) for url in urls))
-                reachable = {key for key, node in nodes.items() if node['type'] == 'start'}
-                for _ in nodes:
-                    reachable.update(edge['target'] for edge in graph['edges'] if edge['source'] in reachable)
-                self.assertEqual(reachable, set(nodes))
-                for key, node in nodes.items():
-                    if node['type'] == 'if-else':
-                        handles = {edge['sourceHandle'] for edge in graph['edges'] if edge['source'] == key}
-                        for case in node['cases']:
-                            self.assertIn(case['case_id'], handles)
+        file = Path(__file__).resolve().parents[1] / 'docs/dify/local-studio.yml'
+        workflow = yaml.safe_load(file.read_text())['workflow']
+        graph = workflow['graph']
+        nodes = {n['id']: n['data'] for n in graph['nodes']}
+        for edge in graph['edges']:
+            self.assertIn(edge['source'], nodes)
+            self.assertIn(edge['target'], nodes)
+        for node in nodes.values():
+            if node['type'] == 'code':
+                compile(node['code'], node['title'], 'exec')
+        self.assertFalse(any(node['type'] == 'llm' for node in nodes.values()))
+        self.assertNotIn('deepseek', file.read_text().lower())
+        urls = [node.get('url', '') for node in nodes.values()
+                if node['type'] == 'http-request']
+        self.assertTrue(any(url.endswith('/prepare') for url in urls))
+        self.assertTrue(any(url.endswith('/llm') for url in urls))
+        self.assertTrue(any(url.endswith('/decision') for url in urls))
+        self.assertTrue(any(url.endswith('/call') for url in urls))
+        self.assertTrue(all(url.startswith('http://127.0.0.1:8765/') for url in urls))
+        for endpoint in ('plan', 'load', 'control', 'progress', 'memory', 'reply', 'capture', 'verdict', 'timeline'):
+            self.assertTrue(any(url.split('?')[0].endswith('/'+endpoint) for url in urls))
+        reachable = {key for key, node in nodes.items() if node['type'] == 'start'}
+        for _ in nodes:
+            reachable.update(edge['target'] for edge in graph['edges'] if edge['source'] in reachable)
+        self.assertEqual(reachable, set(nodes))
+        for key, node in nodes.items():
+            if node['type'] == 'if-else':
+                handles = {edge['sourceHandle'] for edge in graph['edges'] if edge['source'] == key}
+                for case in node['cases']:
+                    self.assertIn(case['case_id'], handles)
 
 
 class Socket:

@@ -1,0 +1,207 @@
+{
+  "title": "圆窗小屋",
+  "backend": "mujoco",
+  "visual": "controlled offline approval",
+  "session_speed": 3,
+  "timing": "Local synchronous calls exclude network, voice and input queue",
+  "interruptions": [
+    {
+      "stroke": 1,
+      "png": "pause-01.png",
+      "stroke_ms": 225.0,
+      "checkpoint_id": "460365b15345436786a7f73ba7acc852",
+      "resume_phase": "checking",
+      "robot": {
+        "backend": "mujoco",
+        "seconds": 1.355,
+        "normal_n": 1.492,
+        "peak_n": 1.8431,
+        "contact_samples": 360,
+        "joints": [
+          0.13467635347538565,
+          1.8336809635906293,
+          -1.0283621531083396,
+          1.9844763519153946e-05,
+          0.8518200169328045,
+          4.059889016693847e-09
+        ],
+        "tcp": [
+          0.3019919643713133,
+          0.04234970285828701,
+          0.009954579948611347
+        ],
+        "fault": ""
+      },
+      "first_observed_resume_ms": 273.0,
+      "pause_call_ms": 0.476,
+      "stationary_ms": 502.405,
+      "resume_call_ms": 0.656,
+      "waiting_for_visual_ms": 121.333,
+      "approval_to_observed_motion_ms": 32.829
+    },
+    {
+      "stroke": 10,
+      "png": "pause-10.png",
+      "stroke_ms": 116.0,
+      "checkpoint_id": "00d9970db3634f26abcb2618f747c367",
+      "resume_phase": "checking",
+      "robot": {
+        "backend": "mujoco",
+        "seconds": 36.977,
+        "normal_n": 1.7687,
+        "peak_n": 2.2973,
+        "contact_samples": 21396,
+        "joints": [
+          -0.07773127761236606,
+          1.72129357303881,
+          -0.8673414694870502,
+          2.8602786192597643e-06,
+          0.8032605704317576,
+          -8.476573226491668e-09
+        ],
+        "tcp": [
+          0.2662609522887374,
+          -0.01931908132409635,
+          0.009941878959353778
+        ],
+        "fault": ""
+      },
+      "first_observed_resume_ms": 164.0,
+      "pause_call_ms": 0.598,
+      "stationary_ms": 502.162,
+      "resume_call_ms": 0.864,
+      "waiting_for_visual_ms": 120.979,
+      "approval_to_observed_motion_ms": 30.763
+    },
+    {
+      "stroke": 20,
+      "png": "pause-20.png",
+      "stroke_ms": 42.0,
+      "checkpoint_id": "066bdd66eb7844509f4636a0e19aff07",
+      "resume_phase": "checking",
+      "robot": {
+        "backend": "mujoco",
+        "seconds": 64.155,
+        "normal_n": 1.4852,
+        "peak_n": 2.2973,
+        "contact_samples": 33659,
+        "joints": [
+          -0.0915138615673448,
+          1.8383792830557344,
+          -1.03536342011069,
+          5.1482943125936244e-06,
+          0.8543049442882794,
+          7.668074861592794e-10
+        ],
+        "tcp": [
+          0.3053400712685937,
+          -0.02659985625483845,
+          0.009943619202027687
+        ],
+        "fault": ""
+      },
+      "first_observed_resume_ms": 90.0,
+      "pause_call_ms": 0.606,
+      "stationary_ms": 501.532,
+      "resume_call_ms": 0.931,
+      "waiting_for_visual_ms": 121.234,
+      "approval_to_observed_motion_ms": 30.938
+    }
+  ],
+  "continuous": {
+    "png": "continuous.png",
+    "stroke_ids": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+    ],
+    "pixel_sha256": "f8a2dc70e492805373784d4fd75935bb27f1e8c9491d1bb890ccecc2ddd20e35",
+    "robot": {
+      "backend": "mujoco",
+      "seconds": 65.163,
+      "normal_n": 0.0,
+      "peak_n": 2.2973,
+      "contact_samples": 34174,
+      "joints": [
+        -0.09151037988021639,
+        1.8075356770598354,
+        -1.062101646590356,
+        -1.897645341172353e-06,
+        0.9127587939984256,
+        -4.1031023984814426e-10
+      ],
+      "tcp": [
+        0.30506809664579654,
+        -0.026575018840862052,
+        0.02494860301483215
+      ],
+      "fault": ""
+    }
+  },
+  "resumed": {
+    "png": "resumed.png",
+    "stroke_ids": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+    ],
+    "pixel_sha256": "f8a2dc70e492805373784d4fd75935bb27f1e8c9491d1bb890ccecc2ddd20e35",
+    "robot": {
+      "backend": "mujoco",
+      "seconds": 65.163,
+      "normal_n": 0.0,
+      "peak_n": 2.2973,
+      "contact_samples": 34174,
+      "joints": [
+        -0.09151037988021639,
+        1.8075356770598354,
+        -1.062101646590356,
+        -1.897645341172353e-06,
+        0.9127587939984256,
+        -4.1031023984814426e-10
+      ],
+      "tcp": [
+        0.30506809664579654,
+        -0.026575018840862052,
+        0.02494860301483215
+      ],
+      "fault": ""
+    }
+  },
+  "different_pixels": 0,
+  "identical_final_telemetry": true
+}

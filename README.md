@@ -1,22 +1,22 @@
 # 一笔一画 · 小墨
 
-[查看系统流程图](docs/dify/system.svg) · [本机 Dify 画布](http://localhost:3000/app/1c9626d8-ed03-4eeb-a992-e6735646066f/workflow) · [预览与导入说明](docs/dify/README.md)
+[系统流程图](docs/dify/system.svg) · [架构与验证记录](docs/architecture/README.md) · [本机 Dify 画布](http://localhost:3000/app/1c9626d8-ed03-4eeb-a992-e6735646066f/workflow) · [预览与导入说明](docs/dify/README.md)
 
-用户说“画一只小猫”后，系统按三层分工完成绘画：本地 Agent 用自己实现的 Session / Orchestrator 管理状态机、播放循环和事件，独立网页与 Dify 只是它的两个薄入口。
+网页和 Dify 调用同一个本地服务。每个 Session 管理一个 Agent 以及当前任务、播放循环和事件推送。网页标签页共享默认会话，Dify 按会话 ID 创建独立会话。
 
-1. **上层交互**　本地识别短指令、技能和示例，其余需求由 Agent 调用对话模型。画稿经校验后渲染为 PNG。所有绘画入口都要经过视觉模型核对，包括单笔、分组和一次画完。
-2. **InkSteps 规划**　本地 InkSteps 看图落笔 12 只接收 PNG，从图像独立确定部件、分组、笔顺、轨迹、时间和讲解。画板先预览它的结果。
-3. **下层执行**　虚拟机器人只执行上层模型授权的一笔或一组。到达边界后停笔并回传当前画板。上层再次比较预期图与实际图，决定下一步。
+1. **交互与控制**　Agent 优先处理本地指令，按需调用对话模型和技能。Session 提供 prepare、start、status、pause、resume 和 cancel 六个操作。
+2. **画稿与规划**　上传 PNG 或将 Sketch 渲染为 PNG，交给独立的 InkSteps V12 推理进程生成笔顺、轨迹、分组和讲解。计划通过校验后等待开始。
+3. **绘制与复核**　VisualRun 在开始、续画和每次运动结束时送审预期图与实际画板。模型授权下一笔或一组，末笔复核通过后才报告完成。暂停保留进程内断点。
 
-本机单用户演示保留同级 ink-steps 发布版及权重。进度来自虚拟机器人，尚未连接机械臂、相机或纸面检测。
-
-可选 [MuJoCo PiPER 书写仿真](hardware/mujoco/README.md) 接收同一套 InkSteps 计划，按笔尖接触重建画板，并在视觉核对后继续。仿真页还支持在画板上手动添笔，用来测试视觉模型能否发现额外笔迹。
-
-也可通过 ROS 2 话题/服务控制该 MuJoCo 仿真，接口与 `skill-frame` 的 PiPER ROS 2 控制对齐，便于以后直接接入真机：ROS 2 Humble 安装于 `/home/zdl/cx/ros2`，机器人侧设置 `ROBOT_BACKEND=ros2`，详见 [ROS 2 控制说明](hardware/ros2/README.md)。
+默认使用二维画板。可选用[进程内 MuJoCo](hardware/mujoco/README.md) 或[通过 ROS 2 控制 MuJoCo 仿真节点](hardware/ros2/README.md)。两者均模拟 PiPER 机械臂。当前尚未接入真机或相机。
 
 ## 运行
 
-先按同级 [InkSteps 原版 README](../ink-steps/README.md) 部署发布版。下列命令从 robot-agent 目录执行，要求同级已有源码仓库和交接数据，且系统支持 Bubblewrap。
+在已配置好的工作区，进入 robot-agent 目录运行 `./run.sh`，打开 http://127.0.0.1:8765 。日常运行只需同级 ink-steps 仓库的看图落笔 12、交接资料/CPU环境.sha256 和已安装的 CPU 环境。请保留 V12 的 src、weights、blind 和 results，默认画稿会读取 results/blind 中的参考轨迹。
+
+### 首次安装或恢复完整数据
+
+首次部署按同级 [InkSteps 原版 README](../ink-steps/README.md) 安装。以下命令从 robot-agent 目录执行，要求同级已有源码仓库和交接数据，且系统支持 Bubblewrap。
 
 ```bash
 (
@@ -27,9 +27,17 @@
 )
 ```
 
-看到“示例验收通过”后运行 `./run.sh`，打开 http://127.0.0.1:8765 。Agent 读取发布版 CPU 环境摘要并比对安装标记。首次启动用随盘 Python 3.12 创建单独的 .venv，安装 requirements.txt 需要访问包源。推理使用随盘环境中的模型依赖。无需激活 Conda 或配置 INK_PYTHON。旧版 .venv 如指向其他解释器，请先停止服务，移走旧虚拟环境后再启动。更换端口可设置 PORT。
+看到“示例验收通过”后即可启动应用。本工作区保留了 V1 至 V11 的源码，旧版离线数据、教材和训练素材已从工作目录移除。要训练、跨版本复测或进行全量校验，请先从保留的离线包恢复约 10 GiB 数据。已安装 CPU 环境且版本未变时，在 robot-agent 目录执行以下命令即可补齐缺失文件并校验。
 
-1. 试着说“画一只小猫”或“示例小猫”，等 InkSteps 规划后说“开始画”。无模型时仅能生成和规划小猫、太阳、小屋、小鱼和花五种本地图形。配置模型网关后可以描述新主题和细节，实际效果取决于模型生成的轮廓和 InkSteps 识别结果；相同规范化提示词再次出现时会命中本地提示词缓存，跳过通用模型。
+```bash
+.venv/bin/python ../ink-steps/交接资料/安装数据.py ../一笔一画交接/硬盘数据/InkSteps-data-01-12.zip
+```
+
+### 启动与试用
+
+Agent 读取发布版 CPU 环境摘要并比对安装标记。首次启动用随盘 Python 3.12 创建单独的 .venv，安装 requirements.txt 需要访问包源。推理使用随盘环境中的模型依赖。无需激活 Conda 或配置 INK_PYTHON。旧版 .venv 如指向其他解释器，请先停止服务，移走旧虚拟环境后再启动。更换端口可设置 PORT。
+
+1. 试着说“画一只小猫”或“示例小猫”，等 InkSteps 规划后说“开始画”。无模型时仅能生成和规划小猫、太阳、小屋、小鱼和花五种本地图形。配置模型网关后可以描述新主题和细节，实际效果取决于模型生成的轮廓和 InkSteps 识别结果；关闭记忆时，相同规范化提示词再次出现可命中本地提示词缓存，跳过通用模型。
 2. 点击“示例画稿”加载现成的圆窗小屋参考轨迹。选“教学模式”，输入“开始画”，屋顶完成时停在 2/20。说“继续”或点击继续，墙面完成时停在 5/20。也可以直接说“画第一步”，本地会开启逐组教学并只画到第一组结束；说“全部画完”会关闭逐组停顿，直接画到完成。
 3. 试试“画到哪了”“慢一点”“暂停”“继续”“画第一步”“全部画完”“取消”。切回连续画后会自动接着画；说“全部画完”可从待开始、暂停或绘制中一次画到完成。取消保留已画画面，再开始会从头画。
 4. 上传真实 PNG 会触发新的常驻推理。单物体白底黑线，最长边 5000 像素，最大 10 MiB。预览满意后再开始。
@@ -76,17 +84,17 @@
 - 仅在本地运行。推理通过 Bubblewrap 断网调用原 src/infer.py 中的 Robot，按目录只读挂载第 12 版 src 和 weights，使用原有标准输入输出协议。状态中的模型 PID 指向沙箱进程。演示状态仅保存在内存中。
 
 ```bash
-.venv/bin/python -m unittest discover -s tests -v
+LLM_API_KEY= .venv/bin/python -m unittest discover -s tests -v
 node --test tests/voice.test.mjs
 # 保持另一个终端的 8765 服务运行
 .venv/bin/python tests/live.py
 ```
 
-单元测试使用本机 HTTP 模拟服务和模型替身。tests/live.py 连接运行中的 Agent，会实际调用配置的视觉模型。
+常规单元测试使用本机 HTTP 模拟服务和模型替身，包含 V12 的真实本地推理。ROS 2 用例需要[单独加载 Humble 环境](hardware/ros2/README.md#验证)。tests/live.py 连接运行中的 Agent，会实际调用配置的视觉模型。
 
 ## 流程与性能
 
-打开 [本地流程图](docs/dify/index.html) 查看系统全流程和 Dify 草稿。详见 [Dify 输入示例](docs/dify/README.md) 和 [CPU 推理对比](docs/dify/performance.md)。Agent 在原版 Robot 初始化后应用线程设置，使用独立的沙箱入口调用 Robot.run。重复上传相同画稿将复用最近 12 幅的轨迹；关闭记忆时，相同规范化提示词（同模型、同技能、同 schema 版本）会复用最近 64 条 Sketch 并落盘到 `.run/prompts.json`。POST /api/plan 默认保留 trace，可用 ?include_trace=false 只返回计划 ID、缓存状态和服务端耗时。
+打开 [本地流程图](docs/dify/index.html) 查看系统全流程和 当前 Dify 工作流。详见 [Dify 输入示例](docs/dify/README.md) 和 [CPU 推理对比](docs/dify/performance.md)。Agent 在原版 Robot 初始化后应用线程设置，使用独立的沙箱入口调用 Robot.run。重复上传相同画稿将复用最近 12 幅的轨迹；关闭记忆时，相同规范化提示词（同模型、同技能、同 schema 版本）会复用最近 64 条 Sketch 并落盘到 `.run/prompts.json`。POST /api/plan 默认保留 trace，可用 ?include_trace=false 只返回计划 ID、缓存状态和服务端耗时。
 
 ## 本地记忆和机械臂开发
 

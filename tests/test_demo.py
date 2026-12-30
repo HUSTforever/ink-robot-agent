@@ -1,7 +1,7 @@
 import unittest
 from visual_fixture import approve, complete as finish_visual
 from capabilities.drawing.inksteps import prepare, sample, Engine, ROOT
-from hardware.simulator import Simulator
+from robot_tools.player import Simulator
 from providers.dialog import local, decode, valid_action
 
 class Demo(unittest.IsolatedAsyncioTestCase):

@@ -1,0 +1,44 @@
+{
+  "backend": "mujoco",
+  "transport": "loopback HTTP + WS",
+  "vision": "test only: 2px bidirectional comparison",
+  "checks": [
+    {
+      "index": 0,
+      "missing": 0,
+      "extra": 0
+    },
+    {
+      "index": 0,
+      "missing": 0,
+      "extra": 0
+    },
+    {
+      "index": 2,
+      "missing": 0,
+      "extra": 0
+    },
+    {
+      "index": 5,
+      "missing": 0,
+      "extra": 0
+    },
+    {
+      "index": 17,
+      "missing": 0,
+      "extra": 0
+    },
+    {
+      "index": 19,
+      "missing": 0,
+      "extra": 0
+    },
+    {
+      "index": 20,
+      "missing": 0,
+      "extra": 0
+    }
+  ],
+  "completed": 20,
+  "stale_cancel": 409
+}

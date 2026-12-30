@@ -1,0 +1,16 @@
+1a37804c88b2 strokes 24 groups 5 multi_instance 2 zero_missing_signal_indices_0based []
+42561dd33097 strokes 12 groups 5 multi_instance 2 zero_missing_signal_indices_0based []
+4e2e52bb94ae strokes 20 groups 4 multi_instance 3 zero_missing_signal_indices_0based []
+69880a4f306d strokes 20 groups 5 multi_instance 2 zero_missing_signal_indices_0based []
+69bedb136092 strokes 20 groups 6 multi_instance 3 zero_missing_signal_indices_0based []
+8c80ab6715b6 strokes 10 groups 6 multi_instance 0 zero_missing_signal_indices_0based []
+a9e39bb1ca4f strokes 14 groups 5 multi_instance 2 zero_missing_signal_indices_0based []
+clean groups 36 max missing/extra 0 0
+extra line groups 36 min extra 1406
+missing pixels > 0 120 / 120
+missing pixels > 5 120 / 120
+missing pixels > 20 120 / 120
+missing pixels > 50 118 / 120
+saved board missing/extra 0 0
+saved cat missing/extra 0 0
+saved extra missing/extra 0 1321

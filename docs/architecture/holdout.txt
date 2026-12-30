@@ -1,0 +1,43 @@
+41e76292c788 strokes 42 groups 7 multi_instance 3 zero_missing_signal_indices_0based []
+344d7d02519f strokes 53 groups 8 multi_instance 3 zero_missing_signal_indices_0based [9, 15, 16, 31, 40]
+27de69141623 strokes 33 groups 6 multi_instance 3 zero_missing_signal_indices_0based []
+6500970c12a1 strokes 34 groups 7 multi_instance 4 zero_missing_signal_indices_0based []
+fa73bb57f2a8 strokes 35 groups 7 multi_instance 5 zero_missing_signal_indices_0based []
+f15124d595a1 strokes 41 groups 10 multi_instance 8 zero_missing_signal_indices_0based []
+528f39fd2a80 strokes 33 groups 9 multi_instance 5 zero_missing_signal_indices_0based []
+64280f349c70 strokes 31 groups 4 multi_instance 2 zero_missing_signal_indices_0based []
+a26660f61d28 strokes 41 groups 7 multi_instance 4 zero_missing_signal_indices_0based []
+03f07bef86bb strokes 24 groups 6 multi_instance 2 zero_missing_signal_indices_0based []
+573a62ab2d85 strokes 5 groups 3 multi_instance 1 zero_missing_signal_indices_0based []
+fa7341465b93 strokes 4 groups 4 multi_instance 0 zero_missing_signal_indices_0based []
+0c590088d4e3 strokes 11 groups 7 multi_instance 0 zero_missing_signal_indices_0based []
+276f74a56443 strokes 16 groups 6 multi_instance 4 zero_missing_signal_indices_0based []
+cdb2594a4745 strokes 13 groups 6 multi_instance 2 zero_missing_signal_indices_0based []
+be33dea033b1 strokes 8 groups 4 multi_instance 2 zero_missing_signal_indices_0based []
+f680b3888ed5 strokes 19 groups 8 multi_instance 4 zero_missing_signal_indices_0based []
+cdc61d44dbfd strokes 17 groups 8 multi_instance 1 zero_missing_signal_indices_0based []
+23cdf5bc096c strokes 15 groups 6 multi_instance 0 zero_missing_signal_indices_0based []
+8d6d92f1fcbe strokes 13 groups 6 multi_instance 3 zero_missing_signal_indices_0based []
+c65dd4411fa7 strokes 7 groups 4 multi_instance 1 zero_missing_signal_indices_0based []
+876048a83317 strokes 17 groups 6 multi_instance 1 zero_missing_signal_indices_0based []
+f97d79c4bb5d strokes 13 groups 6 multi_instance 2 zero_missing_signal_indices_0based []
+db46d47784f3 strokes 7 groups 3 multi_instance 1 zero_missing_signal_indices_0based []
+faa052f6754e strokes 9 groups 5 multi_instance 1 zero_missing_signal_indices_0based []
+63c586f1f81d strokes 5 groups 4 multi_instance 0 zero_missing_signal_indices_0based []
+a63ea2aec456 strokes 10 groups 4 multi_instance 1 zero_missing_signal_indices_0based []
+1dd7975ac02c strokes 9 groups 5 multi_instance 2 zero_missing_signal_indices_0based []
+3907c8e3d216 strokes 6 groups 4 multi_instance 2 zero_missing_signal_indices_0based []
+c73aa5bb87a0 strokes 15 groups 4 multi_instance 1 zero_missing_signal_indices_0based []
+d9b3fb87663a strokes 16 groups 4 multi_instance 2 zero_missing_signal_indices_0based []
+c3224d5701a5 strokes 12 groups 5 multi_instance 3 zero_missing_signal_indices_0based []
+65261277a140 strokes 15 groups 5 multi_instance 2 zero_missing_signal_indices_0based []
+de6457149601 strokes 10 groups 4 multi_instance 1 zero_missing_signal_indices_0based []
+clean groups 192 max missing/extra 0 0
+extra line groups 192 min extra 1098
+missing pixels > 0 634 / 639
+missing pixels > 5 626 / 639
+missing pixels > 20 571 / 639
+missing pixels > 50 491 / 639
+saved board missing/extra 0 0
+saved cat missing/extra 0 0
+saved extra missing/extra 0 1321
